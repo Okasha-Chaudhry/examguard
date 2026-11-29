@@ -1,5 +1,8 @@
 // Socket.io: live updates for the teacher's monitoring screen (US-09)
 const { Server } = require('socket.io');
+const { getUserFromToken } = require('./middleware/auth');
+const { getMyExam } = require('./utils/helpers');
+const Attempt = require('./models/Attempt');
 
 let io;
 
@@ -9,11 +12,6 @@ function sendToTeacher(examId, event, data) {
 }
 
 function setupSocket(server) {
-  // required here (not at the top) to avoid files requiring each other in a circle
-  const { getUserFromToken } = require('./middleware/auth');
-  const { getMyExam } = require('./utils/helpers');
-  const Attempt = require('./models/Attempt');
-
   io = new Server(server, { cors: { origin: '*' } });
 
   // Only logged in users can connect
