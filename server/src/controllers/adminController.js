@@ -1,6 +1,7 @@
 const { User, Department, Course, AuditLog } = require('../models');
 const { ApiError, pick, requireStrings, findOr404 } = require('../shared/utils');
 const audit = require('../services/audit');
+const { getPolicy, updatePolicy } = require('../services/policy');
 
 const USER_FIELDS = ['name', 'email', 'role', 'rollNo', 'departmentId', 'isActive'];
 
@@ -57,6 +58,14 @@ exports.updateDepartment = async (req, res) => {
   await department.save();
   await audit(req.user, 'department.update', department._id);
   res.json(department);
+};
+
+exports.getSecurityPolicy = async (_req, res) => res.json(await getPolicy());
+
+exports.updateSecurityPolicy = async (req, res) => {
+  const policy = await updatePolicy(req.body);
+  await audit(req.user, 'policy.update', 'global');
+  res.json(policy);
 };
 
 exports.listCourses = async (_req, res) => res.json(await Course.find().populate('teacherId', 'name email'));

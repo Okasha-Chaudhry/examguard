@@ -9,6 +9,7 @@
     "seed": "node scripts/seed.js",
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
+    "loadtest": "node scripts/loadtest.js",
     "test": "node --test --test-force-exit tests/api.test.js"
   },
   "keywords": [],

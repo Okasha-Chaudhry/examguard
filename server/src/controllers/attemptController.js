@@ -101,7 +101,12 @@ exports.autosave = async (req, res) => {
       },
     };
   });
-  if (ops.length) await Answer.bulkWrite(ops);
+  // The client resends answers every 5 seconds, so write only the ones that actually changed
+  const stored = await Answer.find({ attemptId: attempt._id }).select('questionId response').lean();
+  const current = new Map(stored.map((a) => [String(a.questionId), a.response]));
+  const changed = ops.filter(({ updateOne: { filter, update } }) =>
+    current.get(String(filter.questionId)) !== update.$set.response);
+  if (changed.length) await Answer.bulkWrite(changed);
 
   if (Number.isInteger(currentQuestion) && currentQuestion >= 0 && currentQuestion < attempt.paper.length
       && currentQuestion !== attempt.currentQuestion) {

@@ -30,6 +30,7 @@ router.route('/admin/users').get(adminOnly, admin.listUsers).post(adminOnly, adm
 router.route('/admin/users/:id').patch(adminOnly, admin.updateUser).delete(adminOnly, admin.deactivateUser);
 router.route('/admin/departments').get(adminOnly, admin.listDepartments).post(adminOnly, admin.createDepartment);
 router.patch('/admin/departments/:id', adminOnly, admin.updateDepartment);
+router.route('/admin/security-policy').get(adminOnly, admin.getSecurityPolicy).patch(adminOnly, admin.updateSecurityPolicy);
 router.get('/admin/courses', adminOnly, admin.listCourses);
 router.get('/admin/audit-logs', adminOnly, admin.auditLogs);
 

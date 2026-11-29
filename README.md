@@ -22,6 +22,7 @@ npm run db         # terminal 1: local MongoDB (first run downloads it, needs in
 npm run seed       # terminal 2: demo data
 npm start          # terminal 2: API on http://localhost:5000
 npm test           # end-to-end tests on a temporary database
+npm run loadtest   # 100-student timing test (see below)
 ```
 
 Demo logins (password `Password123`): `admin@examguard.test`, `teacher@examguard.test`, `student@examguard.test`.
@@ -37,7 +38,7 @@ Join code: `FSWD26`.
 server/src
   config/        environment and database connection
   shared/        constants (violation weights, roles) and utilities
-  models/        12 Mongoose collections
+  models/        13 Mongoose collections
   middleware/    JWT authentication, role checks, errors
   services/      paper generator, grading, violations, cron, storage, exports
   controllers/   request handlers
@@ -45,7 +46,7 @@ server/src
   sockets/       Socket.io live monitoring
 ```
 
-Collections: users, departments, courses, enrollments, question_banks, questions, exams, attempts, answers, violations, snapshots, audit_logs.
+Collections: users, departments, courses, enrollments, question_banks, questions, exams, attempts, answers, violations, snapshots, audit_logs, and settings (added after Deliverable 2 for the global security policy).
 
 ## REST API (base path `/api`)
 
@@ -63,6 +64,7 @@ Send `Authorization: Bearer <token>` (or the HTTP-only cookie set at login) on e
 | GET, POST | /admin/departments | admin | name, code |
 | PATCH | /admin/departments/:id | admin | |
 | GET | /admin/courses, /admin/audit-logs | admin | |
+| GET, PATCH | /admin/security-policy | admin | violationWeights, riskThresholds {medium, high}, defaultMaxViolations |
 | GET | /courses | any | |
 | POST | /courses | teacher | title, code |
 | POST | /courses/join | student | joinCode |
@@ -126,8 +128,25 @@ Connect with `io(url, { auth: { token } })`.
 | NFR-03 Resilience | node-cron sweep every 30 seconds |
 | NFR-04 Single attempt | unique index on { examId, studentId } |
 
-**Not yet covered**
+## Load test (NFR-01)
 
-- NFR-01 (200 ms auto-save, 500 ms push for 100 students) has not been load tested.
-- Global security policies are server constants, not editable by the admin through the API.
-- React frontend and Electron lockdown app are later work.
+`npm run loadtest` simulates 100 students. It uses a temporary database `examguard_loadtest` on the server in
+`MONGODB_URI` and drops it afterwards. Load generator and API ran on the same laptop (29 November 2026).
+Each auto-save sends 10 answers, one of them changed.
+
+| Measurement | Target | Local MongoDB (median / p95) | Atlas free cluster (median / p95) |
+|---|---|---|---|
+| Auto-save, one student only | 200 ms | 13 / 30 ms | 281 / 301 ms |
+| Auto-save, 100 students spread over 5 s | 200 ms | 12 / 28 ms | 333 / 1298 ms |
+| Auto-save, 100 at the same instant | 200 ms | 748 / 764 ms | 3852 / 4885 ms |
+| Violation to teacher, 100 students over 5 s | 500 ms | 18 / 37 ms | 685 / 1107 ms |
+
+**NFR-01 is met with a local database except when all 100 save at the same instant. It is not met with the
+Atlas free cluster from this laptop.** Likely causes are network distance and free-tier limits; a paid cluster
+with the API hosted in the same region has not been tested.
+
+## Not yet covered
+
+- NFR-01 on Atlas, as shown above.
+- Cloudinary image links are public to anyone who has the link.
+- React frontend (including violation detection and webcam capture) and the Electron lockdown app are later work.

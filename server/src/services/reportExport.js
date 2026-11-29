@@ -5,7 +5,7 @@ const { riskLevel } = require('../shared/constants');
 // Stop spreadsheet formula injection from user-supplied text
 const safe = (v) => (typeof v === 'string' && /^[=+\-@]/.test(v) ? `'${v}` : v);
 
-async function resultsWorkbook(res, exam, attempts) {
+async function resultsWorkbook(res, exam, attempts, thresholds) {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Results');
   ws.columns = [
@@ -17,7 +17,7 @@ async function resultsWorkbook(res, exam, attempts) {
     ws.addRow({
       rollNo: safe(a.studentId?.rollNo), name: safe(a.studentId?.name), status: a.status,
       objective: a.objectiveScore, manual: a.manualScore, total: a.totalScore, max: a.maxScore,
-      violations: a.violationCount, risk: a.riskScore, level: a.riskOverride?.level || riskLevel(a.riskScore),
+      violations: a.violationCount, risk: a.riskScore, level: a.riskOverride?.level || riskLevel(a.riskScore, thresholds),
     });
   }
   ws.getRow(1).font = { bold: true };
@@ -26,7 +26,7 @@ async function resultsWorkbook(res, exam, attempts) {
   res.end();
 }
 
-function integrityPdf(res, { exam, attempt, student, violations, snapshots }) {
+function integrityPdf(res, { exam, attempt, student, violations, snapshots, riskLevel: level }) {
   const doc = new PDFDocument({ margin: 50 });
   res.type('pdf').attachment(`integrity-${attempt._id}.pdf`);
   doc.pipe(res);
@@ -36,7 +36,7 @@ function integrityPdf(res, { exam, attempt, student, violations, snapshots }) {
     .text(`Student: ${student.name} (${student.rollNo || 'no roll number'})`)
     .text(`Status: ${attempt.status} ${attempt.submitReason ? `(${attempt.submitReason})` : ''}`)
     .text(`Score: ${attempt.totalScore} / ${attempt.maxScore}${attempt.gradingComplete ? '' : ' (grading pending)'}`)
-    .text(`Risk: ${attempt.riskScore} (${attempt.riskOverride?.level || riskLevel(attempt.riskScore)})`)
+    .text(`Risk: ${attempt.riskScore} (${level})`)
     .text(`Snapshots captured: ${snapshots.length}`)
     .moveDown();
   doc.fontSize(14).text('Violation Timeline').fontSize(10);

@@ -7,6 +7,7 @@ const { gradeAttempt } = require('../services/gradingEngine');
 const { integrityPdf } = require('../services/reportExport');
 const { UPLOAD_DIR } = require('../services/storage');
 const audit = require('../services/audit');
+const { getPolicy } = require('../services/policy');
 
 async function reportData(user, attemptId) {
   const { attempt, exam } = await teacherAttempt(user, attemptId);
@@ -16,13 +17,15 @@ async function reportData(user, attemptId) {
     Violation.find({ attemptId: attempt._id }).sort('occurredAt'),
     Snapshot.find({ attemptId: attempt._id }).sort('capturedAt'),
   ]);
-  return { exam, attempt, student, answers, violations, snapshots };
+  const { riskThresholds } = await getPolicy();
+  const level = attempt.riskOverride?.level || riskLevel(attempt.riskScore, riskThresholds);
+  return { exam, attempt, student, answers, violations, snapshots, riskLevel: level };
 }
 
 // Integrity report (US-10)
 exports.integrity = async (req, res) => {
   const data = await reportData(req.user, req.params.id);
-  res.json({ ...data, riskLevel: data.attempt.riskOverride?.level || riskLevel(data.attempt.riskScore) });
+  res.json(data);
 };
 
 exports.integrityPdf = async (req, res) => integrityPdf(res, await reportData(req.user, req.params.id));

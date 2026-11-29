@@ -174,7 +174,16 @@ const auditLogSchema = new Schema({
   at: { type: Date, default: Date.now },
 });
 
+/* 13. settings: one document holding the global security policy */
+const settingSchema = new Schema({
+  key: { type: String, required: true, unique: true },
+  violationWeights: { type: Object },
+  riskThresholds: { medium: Number, high: Number },
+  defaultMaxViolations: Number,
+}, opts);
+
 module.exports = {
+  Setting: model('Setting', settingSchema),
   User: model('User', userSchema),
   Department: model('Department', departmentSchema),
   Course: model('Course', courseSchema),

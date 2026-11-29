@@ -189,6 +189,34 @@ test('US-07 violation limit auto-submits; US-10 grading, reports and results', a
   assert.strictEqual((await call('GET', '/results/me', { token: t.s1 }))[0].totalScore, 8);
 });
 
+test('UC-05 admin security policy changes how violations are scored', async () => {
+  const url = '/admin/security-policy';
+  await call('GET', url, { token: t.teacher, expect: 403 });
+  await call('PATCH', url, { token: t.admin, expect: 400, body: { violationWeights: { hacking: 1 } } });
+  await call('PATCH', url, { token: t.admin, expect: 400, body: { riskThresholds: { medium: 50, high: 20 } } });
+  const p = await call('PATCH', url, {
+    token: t.admin, body: { violationWeights: { right_click: 40 }, riskThresholds: { high: 30 }, defaultMaxViolations: 9 },
+  });
+  assert.strictEqual(p.violationWeights.tab_switch, 5);
+  assert.strictEqual((await call('GET', url, { token: t.admin })).violationWeights.right_click, 40);
+
+  const exam = await call('POST', '/exams', {
+    token: t.teacher, expect: 201,
+    body: {
+      courseId: ids.course, bankId: ids.bank, title: 'Policy', durationMin: 5,
+      opensAt: new Date(Date.now() - 1000), closesAt: new Date(Date.now() + 600000),
+      distribution: [{ topic: 'react', count: 1 }],
+    },
+  });
+  assert.strictEqual(exam.maxViolations, 9);
+  await call('POST', `/exams/${exam._id}/publish`, { token: t.teacher });
+  const a = await call('POST', `/exams/${exam._id}/attempts`, { token: t.s1, expect: 201 });
+  const v = await call('POST', `/attempts/${a.attemptId}/violations`, { token: t.s1, expect: 201, body: { type: 'right_click' } });
+  assert.strictEqual(v.weight, 40);
+  assert.strictEqual(v.riskLevel, 'high');
+  await call('POST', `/attempts/${a.attemptId}/submit`, { token: t.s1 });
+});
+
 test('NFR-03 and NFR-04 expired attempts are swept; one attempt per student', async () => {
   const start = () => fetch(`${base}/api/exams/${ids.exam}/attempts`, {
     method: 'POST', headers: { Authorization: `Bearer ${t.s2}` },

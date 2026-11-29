@@ -5,6 +5,7 @@ const { ownedCourse, ownedExam } = require('../services/access');
 const { generatePaper } = require('../services/paperGen');
 const { resultsWorkbook } = require('../services/reportExport');
 const audit = require('../services/audit');
+const { getPolicy } = require('../services/policy');
 
 const FIELDS = ['title', 'bankId', 'durationMin', 'opensAt', 'closesAt', 'maxViolations', 'requireWebcam', 'distribution'];
 
@@ -17,7 +18,10 @@ exports.create = async (req, res) => {
   requireStrings(req.body, ['courseId', 'bankId', 'title']);
   const course = await ownedCourse(req.user, req.body.courseId);
   await assertBankInCourse(req.body.bankId, course._id);
-  const exam = await Exam.create({ ...pick(req.body, FIELDS), courseId: course._id, createdBy: req.user._id });
+  const { defaultMaxViolations } = await getPolicy();
+  const exam = await Exam.create({
+    maxViolations: defaultMaxViolations, ...pick(req.body, FIELDS), courseId: course._id, createdBy: req.user._id,
+  });
   await audit(req.user, 'exam.create', exam._id);
   res.status(201).json(exam);
 };
@@ -59,6 +63,7 @@ exports.list = async (req, res) => {
 exports.monitor = async (req, res) => {
   const exam = await ownedExam(req.user, req.params.id);
   const attempts = await Attempt.find({ examId: exam._id }).populate('studentId', 'name rollNo');
+  const { riskThresholds } = await getPolicy();
   res.json({
     exam: { id: exam._id, title: exam.title, maxViolations: exam.maxViolations },
     students: attempts.map((a) => ({
@@ -69,7 +74,7 @@ exports.monitor = async (req, res) => {
       totalQuestions: a.paper.length,
       violationCount: a.violationCount,
       riskScore: a.riskScore,
-      riskLevel: a.riskOverride?.level || riskLevel(a.riskScore),
+      riskLevel: a.riskOverride?.level || riskLevel(a.riskScore, riskThresholds),
       endsAt: a.endsAt,
     })),
   });
@@ -98,5 +103,5 @@ exports.publishResults = async (req, res) => {
 exports.exportResults = async (req, res) => {
   const exam = await ownedExam(req.user, req.params.id);
   const attempts = await Attempt.find({ examId: exam._id }).populate('studentId', 'name rollNo');
-  await resultsWorkbook(res, exam, attempts);
+  await resultsWorkbook(res, exam, attempts, (await getPolicy()).riskThresholds);
 };

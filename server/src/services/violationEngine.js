@@ -3,12 +3,14 @@ const { VIOLATION_WEIGHTS, riskLevel } = require('../shared/constants');
 const { ApiError } = require('../shared/utils');
 const { submitAttempt } = require('./gradingEngine');
 const realtime = require('./realtime');
+const { getPolicy } = require('./policy');
 
 async function recordViolation(attempt, type) {
   if (typeof type !== 'string' || !Object.hasOwn(VIOLATION_WEIGHTS, type)) {
     throw new ApiError(400, `type must be one of: ${Object.keys(VIOLATION_WEIGHTS).join(', ')}`);
   }
-  const weight = VIOLATION_WEIGHTS[type];
+  const policy = await getPolicy();
+  const weight = policy.violationWeights[type];
   const updated = await Attempt.findOneAndUpdate(
     { _id: attempt._id, status: 'in_progress' },
     { $inc: { violationCount: 1, riskScore: weight } },
@@ -28,7 +30,7 @@ async function recordViolation(attempt, type) {
     violationCount: updated.violationCount,
     maxViolations: exam.maxViolations,
     riskScore: updated.riskScore,
-    riskLevel: riskLevel(updated.riskScore),
+    riskLevel: riskLevel(updated.riskScore, policy.riskThresholds),
   };
   realtime.toExam(updated.examId, 'violation', summary);
 
