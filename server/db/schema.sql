@@ -69,6 +69,8 @@ CREATE TABLE IF NOT EXISTS exams (
   closes_at TIMESTAMPTZ NOT NULL,
   max_violations INTEGER NOT NULL DEFAULT 5 CHECK (max_violations >= 1),
   attendance_required BOOLEAN NOT NULL DEFAULT FALSE, -- only students marked present can start and submit
+  -- browser = any browser, extension = ExamGuard Chrome extension (or the app), desktop = ExamGuard app only
+  required_client TEXT NOT NULL DEFAULT 'browser' CHECK (required_client IN ('browser', 'extension', 'desktop')),
   -- Paper rules, e.g. [{ "type": "mcq", "topic": "react", "count": 3 }]
   distribution JSONB NOT NULL DEFAULT '[]',
   is_published BOOLEAN NOT NULL DEFAULT FALSE,
@@ -93,6 +95,7 @@ CREATE TABLE IF NOT EXISTS attempts (
   blocked_at TIMESTAMPTZ,
   block_reason TEXT,
   last_seen_at TIMESTAMPTZ, -- last time the student's exam page contacted the server
+  client TEXT, -- browser, extension or desktop: what the student started the exam in
   current_question INTEGER NOT NULL DEFAULT 0,
   violation_count INTEGER NOT NULL DEFAULT 0,
   risk_score DOUBLE PRECISION NOT NULL DEFAULT 0,
@@ -123,6 +126,7 @@ CREATE TABLE IF NOT EXISTS violations (
   id SERIAL PRIMARY KEY,
   attempt_id INTEGER NOT NULL REFERENCES attempts(id) ON DELETE CASCADE,
   type TEXT NOT NULL, -- tab_switch, copy_paste ...
+  detail TEXT, -- evidence, e.g. "ChatGPT.exe" or "chatgpt.com"
   weight DOUBLE PRECISION NOT NULL,
   occurred_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -149,7 +153,10 @@ CREATE TABLE IF NOT EXISTS settings (
   violation_weights JSONB NOT NULL, -- e.g. { "tab_switch": 5, "copy_paste": 4 }
   medium_risk_score DOUBLE PRECISION NOT NULL DEFAULT 10 CHECK (medium_risk_score >= 1),
   high_risk_score DOUBLE PRECISION NOT NULL DEFAULT 25 CHECK (high_risk_score >= 1),
-  default_max_violations INTEGER NOT NULL DEFAULT 5 CHECK (default_max_violations >= 1)
+  default_max_violations INTEGER NOT NULL DEFAULT 5 CHECK (default_max_violations >= 1),
+  banned_apps JSONB, -- program names the desktop app closes. NULL = the default list
+  banned_sites JSONB, -- websites the extension blocks. NULL = the default list
+  close_banned_apps BOOLEAN NOT NULL DEFAULT TRUE -- false = only report banned apps, do not close them
 );
 
 -- An assignment the teacher gives to a course. Students submit text answers.
@@ -206,3 +213,10 @@ ALTER TABLE attempts ADD COLUMN IF NOT EXISTS block_reason TEXT;
 ALTER TABLE attempts ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ;
 ALTER TABLE attempts DROP CONSTRAINT IF EXISTS attempts_status_check;
 ALTER TABLE attempts ADD CONSTRAINT attempts_status_check CHECK (status IN ('in_progress', 'blocked', 'submitted'));
+ALTER TABLE exams ADD COLUMN IF NOT EXISTS required_client TEXT NOT NULL DEFAULT 'browser'
+  CHECK (required_client IN ('browser', 'extension', 'desktop'));
+ALTER TABLE attempts ADD COLUMN IF NOT EXISTS client TEXT;
+ALTER TABLE violations ADD COLUMN IF NOT EXISTS detail TEXT;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS banned_apps JSONB;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS banned_sites JSONB;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS close_banned_apps BOOLEAN NOT NULL DEFAULT TRUE;

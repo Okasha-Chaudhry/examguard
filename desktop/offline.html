@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>ExamGuard</title>
+  <style>
+    body { font-family: system-ui, sans-serif; display: grid; place-items: center; height: 100vh; margin: 0; background: #f4f5f7; color: #1f2937; }
+    main { text-align: center; max-width: 420px; }
+    button { margin-top: 16px; padding: 10px 20px; font-size: 16px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Cannot reach ExamGuard</h1>
+    <p>Check your internet connection, then try again.</p>
+    <p><small id="url"></small></p>
+    <button id="retry">Try again</button>
+  </main>
+  <script>
+    const url = new URLSearchParams(location.search).get('url');
+    document.getElementById('url').textContent = url;
+    document.getElementById('retry').onclick = () => { location.href = url; };
+  </script>
+</body>
+</html>

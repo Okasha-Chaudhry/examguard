@@ -25,6 +25,7 @@ app.use('/api/banks', require('./routes/questionRoutes'));
 app.use('/api/exams', require('./routes/examRoutes'));
 app.use('/api', require('./routes/attemptRoutes'));
 app.use('/api', require('./routes/reportRoutes'));
+app.use('/api', require('./routes/clientRoutes'));
 app.use('/api', require('./routes/proctorRoutes'));
 app.use('/api', require('./routes/plagiarismRoutes'));
 app.use('/api', require('./routes/assignmentRoutes'));

@@ -1,6 +1,8 @@
 // Small functions used by many controllers
 const { query, queryOne } = require('../config/db');
-const { VIOLATION_WEIGHTS, PRESENCE_TIMEOUT_SEC } = require('./constants');
+const {
+  VIOLATION_WEIGHTS, PRESENCE_TIMEOUT_SEC, CLIENT_KINDS, DEFAULT_BANNED_APPS, DEFAULT_BANNED_SITES,
+} = require('./constants');
 
 // Make an error with a status code, e.g. throw httpError(404, 'Exam not found')
 function httpError(status, message) {
@@ -65,7 +67,27 @@ async function getPolicy() {
      ON CONFLICT (key) DO NOTHING`,
     [JSON.stringify(VIOLATION_WEIGHTS)],
   );
-  return queryOne("SELECT * FROM settings WHERE key = 'global'");
+  const policy = await queryOne("SELECT * FROM settings WHERE key = 'global'");
+
+  // Fill in what an older saved policy does not have yet (e.g. new violation types)
+  policy.violationWeights = { ...VIOLATION_WEIGHTS, ...policy.violationWeights };
+  policy.bannedApps = policy.bannedApps || DEFAULT_BANNED_APPS;
+  policy.bannedSites = policy.bannedSites || DEFAULT_BANNED_SITES;
+  return policy;
+}
+
+// Which program sent this request. The desktop app and the Chrome extension add the header
+// "X-ExamGuard-Client: desktop/1.0.0" (or extension/1.0.0) to every request to the API.
+// Note: a skilled student could fake this header. It stops normal students from simply
+// opening the exam in a plain browser; the real protection is in the app's own checks.
+function getClientKind(req) {
+  const kind = String(req.get('X-ExamGuard-Client') || '').split('/')[0].toLowerCase();
+  return CLIENT_KINDS.includes(kind) ? kind : 'browser';
+}
+
+// browser < extension < desktop. The desktop app is also fine when the extension is required.
+function clientAllowed(required, kind) {
+  return CLIENT_KINDS.indexOf(kind) >= CLIENT_KINDS.indexOf(required);
 }
 
 function getRiskLevel(score, policy) {
@@ -80,5 +102,5 @@ async function addAuditLog(user, action) {
 
 module.exports = {
   httpError, getMyCourse, getMyExam, getTeacherAttempt, isEnrolled, isMarkedPresent,
-  isOnline, markSeen, getPolicy, getRiskLevel, addAuditLog,
+  isOnline, markSeen, getPolicy, getRiskLevel, addAuditLog, getClientKind, clientAllowed,
 };

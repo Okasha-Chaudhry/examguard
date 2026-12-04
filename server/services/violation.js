@@ -5,14 +5,14 @@ const { sendToTeacher } = require('../socket');
 const { VIOLATION_WEIGHTS } = require('../utils/constants');
 const { httpError, getPolicy, getRiskLevel } = require('../utils/helpers');
 
-async function recordViolation(attempt, type) {
+async function recordViolation(attempt, type, detail = null) {
   if (!Object.keys(VIOLATION_WEIGHTS).includes(type)) throw httpError(400, 'Unknown violation type');
 
   const policy = await getPolicy();
   const weight = policy.violationWeights[type];
   const violation = await queryOne(
-    'INSERT INTO violations (attempt_id, type, weight) VALUES ($1, $2, $3) RETURNING *',
-    [attempt.id, type, weight],
+    'INSERT INTO violations (attempt_id, type, weight, detail) VALUES ($1, $2, $3, $4) RETURNING *',
+    [attempt.id, type, weight, detail],
   );
 
   // "count = count + 1" adds to the old value inside the database, so two requests at once both count
@@ -26,6 +26,7 @@ async function recordViolation(attempt, type) {
     violationId: violation.id,
     attemptId: attempt.id,
     type,
+    detail,
     violationCount: updated.violationCount,
     riskScore: updated.riskScore,
     riskLevel: getRiskLevel(updated.riskScore, policy),

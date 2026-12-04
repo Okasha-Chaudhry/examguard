@@ -1,0 +1,17 @@
+{
+  "name": "examguard-desktop",
+  "version": "1.0.0",
+  "description": "ExamGuard desktop app: locked exam window with application blocker, local AI, VM and VS Code AI checks",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev"
+  },
+  "license": "ISC",
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1"
+  }
+}

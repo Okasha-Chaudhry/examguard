@@ -6,8 +6,22 @@ const { submitAttempt } = require('../services/grading');
 const recordViolation = require('../services/violation');
 const { sendToTeacher } = require('../socket');
 const {
-  httpError, isEnrolled, isMarkedPresent, isOnline, markSeen,
+  httpError, isEnrolled, isMarkedPresent, isOnline, markSeen, getClientKind, clientAllowed,
 } = require('../utils/helpers');
+
+const CLIENT_NAMES = { extension: 'the ExamGuard Chrome extension', desktop: 'the ExamGuard desktop app' };
+
+// Some exams must be taken in the ExamGuard desktop app or with the Chrome extension
+function checkClient(req, requiredClient) {
+  if (!clientAllowed(requiredClient, getClientKind(req))) {
+    throw httpError(403, `This exam must be taken in ${CLIENT_NAMES[requiredClient]}`);
+  }
+}
+
+async function checkClientForAttempt(req, attempt) {
+  const exam = await queryOne('SELECT required_client FROM exams WHERE id = $1', [attempt.examId]);
+  checkClient(req, exam.requiredClient);
+}
 
 // Get an attempt only if it belongs to the logged in student
 async function getOwnAttempt(user, attemptId) {
@@ -59,6 +73,7 @@ async function startExam(req, res) {
   const exam = await queryOne('SELECT * FROM exams WHERE id = $1', [req.params.id]);
   if (!exam || !exam.isPublished) throw httpError(404, 'Exam not found');
   if (!(await isEnrolled(req.user.id, exam.courseId))) throw httpError(403, 'You are not in this course');
+  checkClient(req, exam.requiredClient);
 
   let attempt = await queryOne('SELECT * FROM attempts WHERE exam_id = $1 AND student_id = $2', [exam.id, req.user.id]);
   if (!attempt) {
@@ -76,10 +91,10 @@ async function startExam(req, res) {
     const paper = await generatePaper(exam);
     // ON CONFLICT: if the student double-clicked "Start", the second request gets the first attempt
     attempt = await queryOne(
-      `INSERT INTO attempts (exam_id, student_id, paper, started_at, ends_at)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO attempts (exam_id, student_id, paper, started_at, ends_at, client)
+       VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT (exam_id, student_id) DO NOTHING RETURNING *`,
-      [exam.id, req.user.id, JSON.stringify(paper), now, endsAt],
+      [exam.id, req.user.id, JSON.stringify(paper), now, endsAt, getClientKind(req)],
     );
     if (attempt) sendToTeacher(exam.id, 'attempt:status', { attemptId: attempt.id, status: 'active' });
     else attempt = await queryOne('SELECT * FROM attempts WHERE exam_id = $1 AND student_id = $2', [exam.id, req.user.id]);
@@ -99,6 +114,7 @@ async function getAttempt(req, res) {
 // The frontend calls this every 5 seconds
 async function autoSave(req, res) {
   const attempt = await getRunningAttempt(req.user, req.params.id);
+  await checkClientForAttempt(req, attempt);
   await markSeen(attempt.id); // auto-save every 5 seconds also shows the page is live
   const { answers = [], currentQuestion } = req.body;
   if (!Array.isArray(answers)) throw httpError(400, 'answers must be a list');
@@ -131,6 +147,7 @@ async function autoSave(req, res) {
 
 async function submitExam(req, res) {
   const attempt = await getRunningAttempt(req.user, req.params.id);
+  await checkClientForAttempt(req, attempt);
 
   // Only a student who is present can submit (teacher's attendance + live exam page)
   const exam = await queryOne('SELECT attendance_required FROM exams WHERE id = $1', [attempt.examId]);
@@ -145,11 +162,12 @@ async function submitExam(req, res) {
   res.json({ message: 'Exam submitted', objectiveScore: result.objectiveScore });
 }
 
-// The browser only reports the type. The server decides the weight
+// The page only reports the type (and a detail such as "ChatGPT.exe"). The server decides the weight
 async function reportViolation(req, res) {
   const attempt = await getRunningAttempt(req.user, req.body.attemptId);
   await markSeen(attempt.id);
-  const result = await recordViolation(attempt, req.body.type);
+  const detail = req.body.detail ? String(req.body.detail).slice(0, 300) : null;
+  const result = await recordViolation(attempt, req.body.type, detail);
   res.status(201).json(result);
 }
 

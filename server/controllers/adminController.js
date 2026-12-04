@@ -96,9 +96,20 @@ async function getSecurityPolicy(req, res) {
   res.json(await getPolicy());
 }
 
+// A list of names in lowercase, without empty or repeated entries
+function cleanList(list, name, clean) {
+  if (!Array.isArray(list) || !list.every((item) => typeof item === 'string')) {
+    throw httpError(400, `${name} must be a list of text`);
+  }
+  const cleaned = list.map((item) => clean(item.trim().toLowerCase())).filter(Boolean);
+  return [...new Set(cleaned)];
+}
+
 async function updateSecurityPolicy(req, res) {
   const policy = await getPolicy();
-  const { violationWeights, mediumRiskScore, highRiskScore, defaultMaxViolations } = req.body;
+  const {
+    violationWeights, mediumRiskScore, highRiskScore, defaultMaxViolations, bannedApps, bannedSites, closeBannedApps,
+  } = req.body;
 
   if (violationWeights) {
     for (const type in violationWeights) {
@@ -116,13 +127,25 @@ async function updateSecurityPolicy(req, res) {
     throw httpError(400, 'mediumRiskScore must be lower than highRiskScore');
   }
 
-  const saved = await queryOne(
-    `UPDATE settings SET violation_weights = $1, medium_risk_score = $2, high_risk_score = $3, default_max_violations = $4
-     WHERE key = 'global' RETURNING *`,
-    [JSON.stringify(policy.violationWeights), policy.mediumRiskScore, policy.highRiskScore, policy.defaultMaxViolations],
+  // Allow / ban lists: send the whole new list (to allow an app, leave it out of bannedApps)
+  if (bannedApps !== undefined) policy.bannedApps = cleanList(bannedApps, 'bannedApps', (app) => app.replace(/\.exe$/, ''));
+  if (bannedSites !== undefined) {
+    policy.bannedSites = cleanList(bannedSites, 'bannedSites', (site) => site.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0]);
+  }
+  if (closeBannedApps !== undefined) {
+    if (typeof closeBannedApps !== 'boolean') throw httpError(400, 'closeBannedApps must be true or false');
+    policy.closeBannedApps = closeBannedApps;
+  }
+
+  await queryOne(
+    `UPDATE settings SET violation_weights = $1, medium_risk_score = $2, high_risk_score = $3, default_max_violations = $4,
+       banned_apps = $5, banned_sites = $6, close_banned_apps = $7
+     WHERE key = 'global'`,
+    [JSON.stringify(policy.violationWeights), policy.mediumRiskScore, policy.highRiskScore, policy.defaultMaxViolations,
+      JSON.stringify(policy.bannedApps), JSON.stringify(policy.bannedSites), policy.closeBannedApps],
   );
   await addAuditLog(req.user, 'updated security policy');
-  res.json(saved);
+  res.json(await getPolicy());
 }
 
 module.exports = {
