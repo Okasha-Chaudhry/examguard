@@ -2,7 +2,7 @@
 const { Server } = require('socket.io');
 const { getUserFromToken } = require('./middleware/auth');
 const { getMyExam } = require('./utils/helpers');
-const Attempt = require('./models/Attempt');
+const { queryOne } = require('./config/db');
 
 let io;
 
@@ -39,15 +39,18 @@ function setupSocket(server) {
 
     // Student says "I am online"
     socket.on('attempt:join', async (attemptId) => {
-      const attempt = await Attempt.findOne({ _id: attemptId, studentId: socket.user._id }).catch(() => null);
+      const attempt = await queryOne(
+        'SELECT * FROM attempts WHERE id = $1 AND student_id = $2',
+        [attemptId, socket.user.id],
+      ).catch(() => null);
       if (!attempt || attempt.status === 'submitted') return;
       socket.attempt = attempt;
-      sendToTeacher(attempt.examId, 'attempt:status', { attemptId: attempt._id, status: 'active' });
+      sendToTeacher(attempt.examId, 'attempt:status', { attemptId: attempt.id, status: 'active' });
     });
 
     socket.on('disconnect', () => {
       if (socket.attempt) {
-        sendToTeacher(socket.attempt.examId, 'attempt:status', { attemptId: socket.attempt._id, status: 'disconnected' });
+        sendToTeacher(socket.attempt.examId, 'attempt:status', { attemptId: socket.attempt.id, status: 'disconnected' });
       }
     });
   });

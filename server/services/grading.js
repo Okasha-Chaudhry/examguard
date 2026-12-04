@@ -1,11 +1,10 @@
 // Auto-grading and submitting
-const Answer = require('../models/Answer');
-const Attempt = require('../models/Attempt');
+const { query, queryOne } = require('../config/db');
 const { sendToTeacher } = require('../socket');
 
 // MCQ and True/False are marked automatically. Short answers wait for the teacher
 async function gradeAttempt(attempt) {
-  const answers = await Answer.find({ attemptId: attempt._id });
+  const answers = await query('SELECT * FROM answers WHERE attempt_id = $1', [attempt.id]);
   let objectiveScore = 0;
   let manualScore = 0;
   let maxScore = 0;
@@ -13,41 +12,39 @@ async function gradeAttempt(attempt) {
 
   for (const question of attempt.paper) {
     maxScore += question.marks;
-    const answer = answers.find((a) => String(a.questionId) === String(question.questionId));
+    const answer = answers.find((a) => a.questionId === question.questionId);
     if (!answer) continue; // not answered = 0 marks
 
     if (question.type === 'short_answer') {
-      if (answer.response && answer.awardedMarks === undefined) notGraded++;
+      if (answer.response && answer.awardedMarks === null) notGraded++;
       else manualScore += answer.awardedMarks || 0;
     } else {
-      answer.awardedMarks = answer.response === question.correctAnswer ? question.marks : 0;
-      objectiveScore += answer.awardedMarks;
-      await answer.save();
+      const marks = answer.response === question.correctAnswer ? question.marks : 0;
+      objectiveScore += marks;
+      await query('UPDATE answers SET awarded_marks = $1 WHERE id = $2', [marks, answer.id]);
     }
   }
 
-  attempt.objectiveScore = objectiveScore;
-  attempt.manualScore = manualScore;
-  attempt.totalScore = objectiveScore + manualScore;
-  attempt.maxScore = maxScore;
-  attempt.gradingComplete = notGraded === 0;
-  await attempt.save();
-  return attempt;
+  return queryOne(
+    `UPDATE attempts SET objective_score = $1, manual_score = $2, total_score = $3, max_score = $4, grading_complete = $5
+     WHERE id = $6 RETURNING *`,
+    [objectiveScore, manualScore, objectiveScore + manualScore, maxScore, notGraded === 0, attempt.id],
+  );
 }
 
 // reason: manual, time_expired or violation_limit
 async function submitAttempt(attemptId, reason) {
   // Changes only if it is still running, so it cannot be submitted twice
-  const attempt = await Attempt.findOneAndUpdate(
-    { _id: attemptId, status: 'in_progress' },
-    { status: 'submitted', submitReason: reason },
-    { returnDocument: 'after' },
+  const attempt = await queryOne(
+    `UPDATE attempts SET status = 'submitted', submit_reason = $1
+     WHERE id = $2 AND status = 'in_progress' RETURNING *`,
+    [reason, attemptId],
   );
-  if (!attempt) return Attempt.findById(attemptId);
+  if (!attempt) return queryOne('SELECT * FROM attempts WHERE id = $1', [attemptId]);
 
-  await gradeAttempt(attempt);
-  sendToTeacher(attempt.examId, 'attempt:status', { attemptId: attempt._id, status: 'submitted', reason });
-  return attempt;
+  const graded = await gradeAttempt(attempt);
+  sendToTeacher(attempt.examId, 'attempt:status', { attemptId: attempt.id, status: 'submitted', reason });
+  return graded;
 }
 
 module.exports = { gradeAttempt, submitAttempt };

@@ -1,5 +1,5 @@
 // Makes a random paper for one student (US-04)
-const Question = require('../models/Question');
+const { query } = require('../config/db');
 const { httpError } = require('../utils/helpers');
 
 // Mix the items of a list in random order
@@ -13,7 +13,7 @@ function shuffle(list) {
 }
 
 async function generatePaper(exam) {
-  const allQuestions = await Question.find({ bankId: exam.bankId });
+  const allQuestions = await query('SELECT * FROM questions WHERE bank_id = $1', [exam.bankId]);
   const paper = [];
   const usedIds = [];
 
@@ -24,7 +24,7 @@ async function generatePaper(exam) {
   for (const rule of rules) {
     // Questions that match this rule and are not used yet
     const matching = allQuestions.filter((q) =>
-      !usedIds.includes(String(q._id))
+      !usedIds.includes(q.id)
       && (!rule.topic || q.topic === rule.topic)
       && (!rule.difficulty || q.difficulty === rule.difficulty)
       && (!rule.type || q.type === rule.type));
@@ -34,9 +34,9 @@ async function generatePaper(exam) {
     }
 
     for (const q of shuffle(matching).slice(0, rule.count)) {
-      usedIds.push(String(q._id));
+      usedIds.push(q.id);
       paper.push({
-        questionId: q._id,
+        questionId: q.id,
         type: q.type,
         text: q.text,
         options: shuffle(q.options),

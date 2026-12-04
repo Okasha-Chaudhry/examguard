@@ -11,6 +11,7 @@ router.use(protect);
 router.get('/', exam.getExams);
 router.post('/', staff, exam.createExam);
 router.patch('/:id', staff, exam.updateExam);
+router.delete('/:id', staff, exam.deleteExam);
 router.post('/:id/publish', staff, exam.publishExam);
 router.get('/:id/monitor', staff, exam.getMonitor);
 router.post('/:id/publish-results', staff, exam.publishResults);

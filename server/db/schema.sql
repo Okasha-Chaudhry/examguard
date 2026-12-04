@@ -1,0 +1,182 @@
+-- ExamGuard database (PostgreSQL)
+-- This file runs every time the server starts. "IF NOT EXISTS" means old data is kept.
+-- Column names use snake_case. config/db.js turns them into camelCase for the API.
+
+CREATE TABLE IF NOT EXISTS departments (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  code TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS users (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL, -- hashed with bcrypt, never the real password
+  role TEXT NOT NULL DEFAULT 'student' CHECK (role IN ('admin', 'teacher', 'student')),
+  roll_no TEXT,
+  department_id INTEGER REFERENCES departments(id),
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS courses (
+  id SERIAL PRIMARY KEY,
+  title TEXT NOT NULL,
+  code TEXT NOT NULL,
+  join_code TEXT NOT NULL UNIQUE, -- 6 characters, given to students
+  teacher_id INTEGER NOT NULL REFERENCES users(id),
+  department_id INTEGER REFERENCES departments(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Which student is in which course. A student can join a course only once.
+CREATE TABLE IF NOT EXISTS enrollments (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+  joined_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (user_id, course_id)
+);
+
+CREATE TABLE IF NOT EXISTS question_banks (
+  id SERIAL PRIMARY KEY,
+  course_id INTEGER NOT NULL REFERENCES courses(id),
+  name TEXT NOT NULL,
+  created_by INTEGER REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS questions (
+  id SERIAL PRIMARY KEY,
+  bank_id INTEGER NOT NULL REFERENCES question_banks(id) ON DELETE CASCADE,
+  type TEXT NOT NULL CHECK (type IN ('mcq', 'true_false', 'short_answer')),
+  text TEXT NOT NULL,
+  topic TEXT NOT NULL, -- saved in lowercase
+  difficulty TEXT NOT NULL DEFAULT 'medium' CHECK (difficulty IN ('easy', 'medium', 'hard')),
+  options TEXT[] NOT NULL DEFAULT '{}',
+  correct_answer TEXT, -- empty for short answers, the teacher marks them
+  marks INTEGER NOT NULL DEFAULT 1 CHECK (marks >= 0)
+);
+
+CREATE TABLE IF NOT EXISTS exams (
+  id SERIAL PRIMARY KEY,
+  course_id INTEGER NOT NULL REFERENCES courses(id),
+  bank_id INTEGER NOT NULL REFERENCES question_banks(id), -- a bank used in an exam cannot be deleted
+  title TEXT NOT NULL,
+  duration_min INTEGER NOT NULL CHECK (duration_min >= 1),
+  opens_at TIMESTAMPTZ NOT NULL,
+  closes_at TIMESTAMPTZ NOT NULL,
+  max_violations INTEGER NOT NULL DEFAULT 5 CHECK (max_violations >= 1),
+  -- Paper rules, e.g. [{ "type": "mcq", "topic": "react", "count": 3 }]
+  distribution JSONB NOT NULL DEFAULT '[]',
+  is_published BOOLEAN NOT NULL DEFAULT FALSE,
+  results_published BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (closes_at > opens_at)
+);
+
+-- One student's attempt of one exam (NFR-04: only one attempt per exam)
+CREATE TABLE IF NOT EXISTS attempts (
+  id SERIAL PRIMARY KEY,
+  exam_id INTEGER NOT NULL REFERENCES exams(id),
+  student_id INTEGER NOT NULL REFERENCES users(id),
+  -- A copy of the questions, so later edits to the bank do not change this paper.
+  -- [{ questionId, type, text, options, correctAnswer, marks }]
+  paper JSONB NOT NULL,
+  started_at TIMESTAMPTZ NOT NULL,
+  ends_at TIMESTAMPTZ NOT NULL, -- decided by the server
+  status TEXT NOT NULL DEFAULT 'in_progress' CHECK (status IN ('in_progress', 'submitted')),
+  submit_reason TEXT, -- manual, time_expired or violation_limit
+  current_question INTEGER NOT NULL DEFAULT 0,
+  violation_count INTEGER NOT NULL DEFAULT 0,
+  risk_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+  risk_override TEXT CHECK (risk_override IN ('low', 'medium', 'high')), -- set by the teacher
+  objective_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+  manual_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+  total_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+  max_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+  grading_complete BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (exam_id, student_id)
+);
+
+-- Only one answer per question in an attempt.
+-- question_id has no foreign key: the paper is a copy, the question may be deleted later.
+CREATE TABLE IF NOT EXISTS answers (
+  id SERIAL PRIMARY KEY,
+  attempt_id INTEGER NOT NULL REFERENCES attempts(id) ON DELETE CASCADE,
+  question_id INTEGER NOT NULL,
+  response TEXT NOT NULL DEFAULT '',
+  awarded_marks DOUBLE PRECISION,
+  feedback TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (attempt_id, question_id)
+);
+
+CREATE TABLE IF NOT EXISTS violations (
+  id SERIAL PRIMARY KEY,
+  attempt_id INTEGER NOT NULL REFERENCES attempts(id) ON DELETE CASCADE,
+  type TEXT NOT NULL, -- tab_switch, copy_paste ...
+  weight DOUBLE PRECISION NOT NULL,
+  occurred_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS snapshots (
+  id SERIAL PRIMARY KEY,
+  attempt_id INTEGER NOT NULL REFERENCES attempts(id) ON DELETE CASCADE,
+  violation_id INTEGER REFERENCES violations(id),
+  image_url TEXT NOT NULL, -- Cloudinary link
+  captured_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Record of important actions, shown to the admin
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL, -- the log stays if the user is deleted
+  action TEXT NOT NULL,
+  at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Global security policy. There is only one row, with key = 'global'.
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY DEFAULT 'global',
+  violation_weights JSONB NOT NULL, -- e.g. { "tab_switch": 5, "copy_paste": 4 }
+  medium_risk_score DOUBLE PRECISION NOT NULL DEFAULT 10 CHECK (medium_risk_score >= 1),
+  high_risk_score DOUBLE PRECISION NOT NULL DEFAULT 25 CHECK (high_risk_score >= 1),
+  default_max_violations INTEGER NOT NULL DEFAULT 5 CHECK (default_max_violations >= 1)
+);
+
+-- An assignment the teacher gives to a course. Students submit text answers.
+CREATE TABLE IF NOT EXISTS assignments (
+  id SERIAL PRIMARY KEY,
+  course_id INTEGER NOT NULL REFERENCES courses(id),
+  title TEXT NOT NULL,
+  description TEXT NOT NULL, -- the question / task
+  rubric TEXT, -- how to give marks, the AI grader follows this
+  max_marks DOUBLE PRECISION NOT NULL CHECK (max_marks >= 1),
+  due_at TIMESTAMPTZ NOT NULL,
+  is_published BOOLEAN NOT NULL DEFAULT FALSE,
+  results_published BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- One student's answer to an assignment.
+-- Flow: submitted -> ai_graded (AI gives score + reason) -> approved (teacher confirms the marks)
+CREATE TABLE IF NOT EXISTS submissions (
+  id SERIAL PRIMARY KEY,
+  assignment_id INTEGER NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+  student_id INTEGER NOT NULL REFERENCES users(id),
+  text TEXT NOT NULL,
+  -- (3) = milliseconds, same as a JavaScript Date, so the code can compare it exactly
+  submitted_at TIMESTAMPTZ(3) NOT NULL DEFAULT now(),
+  status TEXT NOT NULL DEFAULT 'submitted' CHECK (status IN ('submitted', 'ai_graded', 'approved')),
+  ai_score DOUBLE PRECISION, -- filled by the AI grader, the student never sees it directly
+  ai_reason TEXT,
+  ai_error TEXT, -- set if the AI call failed, so the teacher can retry
+  final_score DOUBLE PRECISION, -- filled when the teacher approves. Only these marks count.
+  feedback TEXT,
+  approved_by INTEGER REFERENCES users(id),
+  approved_at TIMESTAMPTZ,
+  UNIQUE (assignment_id, student_id)
+);

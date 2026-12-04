@@ -1,74 +1,114 @@
 // US-04 exam builder, US-09 live monitor
-const Exam = require('../models/Exam');
-const QuestionBank = require('../models/QuestionBank');
-const Attempt = require('../models/Attempt');
-const Enrollment = require('../models/Enrollment');
+const { query, queryOne } = require('../config/db');
 const generatePaper = require('../services/paperGenerator');
 const { httpError, getMyCourse, getMyExam, getPolicy, getRiskLevel, addAuditLog } = require('../utils/helpers');
 
 const EXAM_FIELDS = ['title', 'bankId', 'durationMin', 'opensAt', 'closesAt', 'maxViolations', 'distribution'];
 
-// Rules that apply both when creating and updating an exam
+// Check every field before saving. Gives back a clean copy of the exam.
 async function checkExam(exam) {
-  const bank = await QuestionBank.findById(exam.bankId);
-  if (!bank || String(bank.courseId) !== String(exam.courseId)) {
-    throw httpError(400, 'Choose a question bank of this course');
-  }
-  if (exam.closesAt <= exam.opensAt) throw httpError(400, 'closesAt must be after opensAt');
-  if (exam.distribution.length === 0) throw httpError(400, 'distribution is required');
+  if (!exam.title) throw httpError(400, 'title is required');
+  if (!Number.isInteger(exam.durationMin) || exam.durationMin < 1) throw httpError(400, 'durationMin must be a whole number of at least 1');
+  if (!Number.isInteger(exam.maxViolations) || exam.maxViolations < 1) throw httpError(400, 'maxViolations must be a whole number of at least 1');
+
+  const opensAt = new Date(exam.opensAt);
+  const closesAt = new Date(exam.closesAt);
+  if (Number.isNaN(opensAt.getTime()) || Number.isNaN(closesAt.getTime())) throw httpError(400, 'opensAt and closesAt must be dates');
+  if (closesAt <= opensAt) throw httpError(400, 'closesAt must be after opensAt');
+
+  // Each rule: { topic?, difficulty?, type?, count }
+  if (!Array.isArray(exam.distribution) || exam.distribution.length === 0) throw httpError(400, 'distribution is required');
+  const distribution = exam.distribution.map((rule) => {
+    if (!Number.isInteger(rule.count) || rule.count < 1) throw httpError(400, 'Every rule needs a count of at least 1');
+    return {
+      topic: rule.topic ? String(rule.topic).trim().toLowerCase() : undefined,
+      difficulty: rule.difficulty || undefined,
+      type: rule.type || undefined,
+      count: rule.count,
+    };
+  });
+
+  const bank = await queryOne('SELECT * FROM question_banks WHERE id = $1', [exam.bankId]);
+  if (!bank || bank.courseId !== exam.courseId) throw httpError(400, 'Choose a question bank of this course');
+
+  return { ...exam, opensAt, closesAt, distribution };
 }
 
 async function createExam(req, res) {
   const course = await getMyCourse(req.user, req.body.courseId);
   const policy = await getPolicy();
 
-  const exam = new Exam({ courseId: course._id, maxViolations: policy.defaultMaxViolations });
+  let exam = { courseId: course.id, maxViolations: policy.defaultMaxViolations };
   for (const field of EXAM_FIELDS) {
     if (req.body[field] !== undefined) exam[field] = req.body[field];
   }
-  await exam.validate();
-  await checkExam(exam);
-  await exam.save();
+  exam = await checkExam(exam);
 
-  await addAuditLog(req.user, `created exam ${exam.title}`);
-  res.status(201).json(exam);
+  const saved = await queryOne(
+    `INSERT INTO exams (course_id, bank_id, title, duration_min, opens_at, closes_at, max_violations, distribution)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+    [exam.courseId, exam.bankId, exam.title, exam.durationMin, exam.opensAt, exam.closesAt,
+      exam.maxViolations, JSON.stringify(exam.distribution)],
+  );
+  await addAuditLog(req.user, `created exam ${saved.title}`);
+  res.status(201).json(saved);
 }
 
 async function updateExam(req, res) {
-  const exam = await getMyExam(req.user, req.params.id);
-  const started = await Attempt.findOne({ examId: exam._id });
+  let exam = await getMyExam(req.user, req.params.id);
+  const started = await queryOne('SELECT id FROM attempts WHERE exam_id = $1 LIMIT 1', [exam.id]);
   if (started) throw httpError(409, 'Students have already started this exam');
 
   for (const field of EXAM_FIELDS) {
     if (req.body[field] !== undefined) exam[field] = req.body[field];
   }
-  await exam.validate();
-  await checkExam(exam);
+  exam = await checkExam(exam);
   if (exam.isPublished) await generatePaper(exam); // make sure enough questions exist
-  await exam.save();
-  res.json(exam);
+
+  const saved = await queryOne(
+    `UPDATE exams SET bank_id = $1, title = $2, duration_min = $3, opens_at = $4, closes_at = $5,
+       max_violations = $6, distribution = $7
+     WHERE id = $8 RETURNING *`,
+    [exam.bankId, exam.title, exam.durationMin, exam.opensAt, exam.closesAt,
+      exam.maxViolations, JSON.stringify(exam.distribution), exam.id],
+  );
+  res.json(saved);
+}
+
+// Only an exam nobody has started can be deleted
+async function deleteExam(req, res) {
+  const exam = await getMyExam(req.user, req.params.id);
+  const started = await queryOne('SELECT id FROM attempts WHERE exam_id = $1 LIMIT 1', [exam.id]);
+  if (started) throw httpError(409, 'Students have already started this exam');
+
+  await query('DELETE FROM exams WHERE id = $1', [exam.id]);
+  await addAuditLog(req.user, `deleted exam ${exam.title}`);
+  res.json({ message: 'Exam deleted' });
 }
 
 // Students can only see an exam after it is published
 async function publishExam(req, res) {
   const exam = await getMyExam(req.user, req.params.id);
   await generatePaper(exam); // gives an error if the bank does not have enough questions
-  exam.isPublished = true;
-  await exam.save();
+  const saved = await queryOne('UPDATE exams SET is_published = TRUE WHERE id = $1 RETURNING *', [exam.id]);
   await addAuditLog(req.user, `published exam ${exam.title}`);
-  res.json(exam);
+  res.json(saved);
 }
 
 async function getExams(req, res) {
   if (req.user.role !== 'student') {
     const course = await getMyCourse(req.user, req.query.courseId);
-    return res.json(await Exam.find({ courseId: course._id }));
+    return res.json(await query('SELECT * FROM exams WHERE course_id = $1 ORDER BY opens_at', [course.id]));
   }
 
   // Student: published exams of the joined courses
-  const courseIds = await Enrollment.find({ userId: req.user._id }).distinct('courseId');
-  const exams = await Exam.find({ courseId: { $in: courseIds }, isPublished: true })
-    .select('title courseId durationMin opensAt closesAt maxViolations');
+  const exams = await query(
+    `SELECT e.id, e.title, e.course_id, e.duration_min, e.opens_at, e.closes_at, e.max_violations
+     FROM exams e JOIN enrollments en ON en.course_id = e.course_id
+     WHERE en.user_id = $1 AND e.is_published = TRUE
+     ORDER BY e.opens_at`,
+    [req.user.id],
+  );
   res.json(exams);
 }
 
@@ -76,11 +116,16 @@ async function getExams(req, res) {
 async function getMonitor(req, res) {
   const exam = await getMyExam(req.user, req.params.id);
   const policy = await getPolicy();
-  const attempts = await Attempt.find({ examId: exam._id }).populate('studentId', 'name rollNo');
+  const attempts = await query(
+    `SELECT a.*, u.name AS student_name, u.roll_no AS student_roll_no
+     FROM attempts a JOIN users u ON u.id = a.student_id
+     WHERE a.exam_id = $1 ORDER BY u.roll_no`,
+    [exam.id],
+  );
 
   const students = attempts.map((attempt) => ({
-    attemptId: attempt._id,
-    student: attempt.studentId,
+    attemptId: attempt.id,
+    student: { id: attempt.studentId, name: attempt.studentName, rollNo: attempt.studentRollNo },
     status: attempt.status,
     currentQuestion: attempt.currentQuestion,
     violationCount: attempt.violationCount,
@@ -92,13 +137,12 @@ async function getMonitor(req, res) {
 
 async function publishResults(req, res) {
   const exam = await getMyExam(req.user, req.params.id);
-  const pending = await Attempt.findOne({ examId: exam._id, gradingComplete: false });
+  const pending = await queryOne('SELECT id FROM attempts WHERE exam_id = $1 AND grading_complete = FALSE LIMIT 1', [exam.id]);
   if (pending) throw httpError(409, 'Some attempts are still running or not fully graded');
 
-  exam.resultsPublished = true;
-  await exam.save();
+  const saved = await queryOne('UPDATE exams SET results_published = TRUE WHERE id = $1 RETURNING *', [exam.id]);
   await addAuditLog(req.user, `published results of ${exam.title}`);
-  res.json(exam);
+  res.json(saved);
 }
 
-module.exports = { createExam, updateExam, publishExam, getExams, getMonitor, publishResults };
+module.exports = { createExam, updateExam, deleteExam, publishExam, getExams, getMonitor, publishResults };

@@ -3,7 +3,7 @@ require('dotenv').config({ quiet: true });
 const http = require('http');
 const express = require('express');
 const cors = require('cors');
-const connectDB = require('./config/db');
+const { connectDB } = require('./config/db');
 const { setupSocket } = require('./socket');
 const startAutoSubmit = require('./services/autoSubmit');
 
@@ -25,16 +25,29 @@ app.use('/api/banks', require('./routes/questionRoutes'));
 app.use('/api/exams', require('./routes/examRoutes'));
 app.use('/api', require('./routes/attemptRoutes'));
 app.use('/api', require('./routes/reportRoutes'));
+app.use('/api', require('./routes/assignmentRoutes'));
 
 // Error handler: Express sends every error thrown in a controller here
 app.use((err, req, res, next) => {
   let status = err.status || 500;
   let message = err.message;
 
-  if (err.name === 'ValidationError' || err.name === 'CastError') status = 400; // wrong input
-  if (err.code === 11000) { // duplicate value in a unique field
+  // PostgreSQL error codes, see https://www.postgresql.org/docs/current/errcodes-appendix.html
+  if (err.code === '23505') { // duplicate value in a UNIQUE column
     status = 409;
     message = 'This record already exists';
+  }
+  if (err.code === '23502') { // NOT NULL column left empty
+    status = 400;
+    message = `${err.column} is required`;
+  }
+  if (['23514', '22P02', '22003', '22007', '22008'].includes(err.code)) {
+    status = 400; // CHECK failed, or wrong type (e.g. "abc" as an id, or a bad date)
+    message = 'Some of the values are not valid';
+  }
+  if (err.code === '23503') { // foreign key points to a row that does not exist
+    status = 400;
+    message = 'A linked record does not exist';
   }
   if (status === 500) {
     console.log(err);

@@ -1,5 +1,5 @@
 const jwt = require('jsonwebtoken');
-const User = require('../models/User');
+const { queryOne } = require('../config/db');
 const { httpError } = require('../utils/helpers');
 
 // Find the user who owns this token
@@ -10,7 +10,8 @@ async function getUserFromToken(token) {
   } catch {
     throw httpError(401, 'Please log in');
   }
-  const user = await User.findById(data.userId);
+  if (!Number.isInteger(data.userId)) throw httpError(401, 'Please log in again');
+  const user = await queryOne('SELECT * FROM users WHERE id = $1', [data.userId]);
   if (!user || !user.isActive) throw httpError(401, 'Account is not active');
   return user;
 }

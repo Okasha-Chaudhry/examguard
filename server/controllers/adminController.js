@@ -1,16 +1,13 @@
 // UC-05: admin manages users, departments, courses, security policy and logs
 const bcrypt = require('bcryptjs');
-const User = require('../models/User');
-const Department = require('../models/Department');
-const Course = require('../models/Course');
-const AuditLog = require('../models/AuditLog');
-const { publicUser } = require('./authController');
+const { query, queryOne } = require('../config/db');
+const { publicUser, cleanEmail } = require('./authController');
 const { VIOLATION_WEIGHTS } = require('../utils/constants');
 const { httpError, getPolicy, addAuditLog } = require('../utils/helpers');
 
 async function getUsers(req, res) {
-  const users = await User.find().select('-passwordHash');
-  res.json(users);
+  const users = await query('SELECT * FROM users ORDER BY id');
+  res.json(users.map(publicUser));
 }
 
 // Admin creates teachers (and other admins or students)
@@ -20,44 +17,78 @@ async function createUser(req, res) {
   if (String(password).length < 8) throw httpError(400, 'Password must be at least 8 characters');
 
   const passwordHash = await bcrypt.hash(String(password), 10);
-  const user = await User.create({ name, email, role, rollNo, departmentId, passwordHash });
+  const user = await queryOne(
+    `INSERT INTO users (name, email, role, roll_no, department_id, password_hash)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+    [name, cleanEmail(email), role, rollNo, departmentId, passwordHash],
+  );
   await addAuditLog(req.user, `created user ${user.email}`);
   res.status(201).json(publicUser(user));
 }
 
 // Change name or role, or block an account with isActive: false
 async function updateUser(req, res) {
-  const user = await User.findById(req.params.id);
+  const user = await queryOne('SELECT * FROM users WHERE id = $1', [req.params.id]);
   if (!user) throw httpError(404, 'User not found');
-  if (String(user._id) === String(req.user._id)) throw httpError(400, 'You cannot change your own account here');
+  if (user.id === req.user.id) throw httpError(400, 'You cannot change your own account here');
 
   const { name, role, isActive } = req.body;
-  if (name !== undefined) user.name = name;
-  if (role !== undefined) user.role = role;
-  if (isActive !== undefined) user.isActive = isActive;
-  await user.save();
+  // COALESCE keeps the old value when the new one is not sent (null)
+  const updated = await queryOne(
+    `UPDATE users SET name = COALESCE($1, name), role = COALESCE($2, role), is_active = COALESCE($3, is_active)
+     WHERE id = $4 RETURNING *`,
+    [name, role, isActive, user.id],
+  );
 
-  await addAuditLog(req.user, `updated user ${user.email}`);
-  res.json(publicUser(user));
+  await addAuditLog(req.user, `updated user ${updated.email}`);
+  res.json(publicUser(updated));
+}
+
+// Delete a user. Users with exams, courses or submissions cannot be deleted: block them instead.
+async function deleteUser(req, res) {
+  const user = await queryOne('SELECT * FROM users WHERE id = $1', [req.params.id]);
+  if (!user) throw httpError(404, 'User not found');
+  if (user.id === req.user.id) throw httpError(400, 'You cannot delete your own account');
+
+  try {
+    await query('DELETE FROM users WHERE id = $1', [user.id]);
+  } catch (err) {
+    if (err.code === '23503') throw httpError(409, 'This user has data (courses, exams or submissions). Block the account instead.');
+    throw err;
+  }
+  await addAuditLog(req.user, `deleted user ${user.email}`);
+  res.json({ message: 'User deleted' });
 }
 
 async function getDepartments(req, res) {
-  res.json(await Department.find());
+  res.json(await query('SELECT * FROM departments ORDER BY name'));
 }
 
 async function createDepartment(req, res) {
   const { name, code } = req.body;
-  const department = await Department.create({ name, code });
+  const department = await queryOne(
+    'INSERT INTO departments (name, code) VALUES ($1, $2) RETURNING *',
+    [name, code],
+  );
   await addAuditLog(req.user, `created department ${department.name}`);
   res.status(201).json(department);
 }
 
 async function getAllCourses(req, res) {
-  res.json(await Course.find().populate('teacherId', 'name email'));
+  const courses = await query(
+    `SELECT c.*, u.name AS teacher_name, u.email AS teacher_email
+     FROM courses c JOIN users u ON u.id = c.teacher_id
+     ORDER BY c.id`,
+  );
+  res.json(courses);
 }
 
 async function getAuditLogs(req, res) {
-  const logs = await AuditLog.find().sort({ at: -1 }).limit(100).populate('userId', 'name role');
+  const logs = await query(
+    `SELECT l.*, u.name AS user_name, u.role AS user_role
+     FROM audit_logs l LEFT JOIN users u ON u.id = l.user_id
+     ORDER BY l.at DESC LIMIT 100`,
+  );
   res.json(logs);
 }
 
@@ -85,12 +116,16 @@ async function updateSecurityPolicy(req, res) {
     throw httpError(400, 'mediumRiskScore must be lower than highRiskScore');
   }
 
-  await policy.save();
+  const saved = await queryOne(
+    `UPDATE settings SET violation_weights = $1, medium_risk_score = $2, high_risk_score = $3, default_max_violations = $4
+     WHERE key = 'global' RETURNING *`,
+    [JSON.stringify(policy.violationWeights), policy.mediumRiskScore, policy.highRiskScore, policy.defaultMaxViolations],
+  );
   await addAuditLog(req.user, 'updated security policy');
-  res.json(policy);
+  res.json(saved);
 }
 
 module.exports = {
-  getUsers, createUser, updateUser, getDepartments, createDepartment,
+  getUsers, createUser, updateUser, deleteUser, getDepartments, createDepartment,
   getAllCourses, getAuditLogs, getSecurityPolicy, updateSecurityPolicy,
 };

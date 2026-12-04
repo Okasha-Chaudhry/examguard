@@ -1,13 +1,12 @@
 // NFR-03: every 30 seconds, submit the attempts whose time is over
 const cron = require('node-cron');
-const Attempt = require('../models/Attempt');
+const { query } = require('../config/db');
 const { submitAttempt } = require('./grading');
 
 async function submitExpiredAttempts() {
-  // $lte means "less than or equal to now"
-  const expired = await Attempt.find({ status: 'in_progress', endsAt: { $lte: new Date() } });
+  const expired = await query("SELECT id FROM attempts WHERE status = 'in_progress' AND ends_at <= now()");
   for (const attempt of expired) {
-    await submitAttempt(attempt._id, 'time_expired');
+    await submitAttempt(attempt.id, 'time_expired');
   }
 }
 

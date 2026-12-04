@@ -1,21 +1,16 @@
 // US-05 to US-08: everything a student does during an exam
-const Exam = require('../models/Exam');
-const Attempt = require('../models/Attempt');
-const Answer = require('../models/Answer');
-const Enrollment = require('../models/Enrollment');
-const Violation = require('../models/Violation');
-const Snapshot = require('../models/Snapshot');
+const { query, queryOne } = require('../config/db');
 const cloudinary = require('../config/cloudinary');
 const generatePaper = require('../services/paperGenerator');
 const { submitAttempt } = require('../services/grading');
 const recordViolation = require('../services/violation');
 const { sendToTeacher } = require('../socket');
-const { httpError } = require('../utils/helpers');
+const { httpError, isEnrolled } = require('../utils/helpers');
 
 // Get an attempt only if it belongs to the logged in student
 async function getOwnAttempt(user, attemptId) {
-  const attempt = await Attempt.findById(attemptId);
-  if (!attempt || String(attempt.studentId) !== String(user._id)) throw httpError(404, 'Attempt not found');
+  const attempt = await queryOne('SELECT * FROM attempts WHERE id = $1 AND student_id = $2', [attemptId, user.id]);
+  if (!attempt) throw httpError(404, 'Attempt not found');
   return attempt;
 }
 
@@ -25,7 +20,7 @@ async function getRunningAttempt(user, attemptId) {
   if (attempt.status === 'submitted') throw httpError(409, 'This attempt is already submitted');
 
   if (new Date() >= attempt.endsAt) {
-    await submitAttempt(attempt._id, 'time_expired');
+    await submitAttempt(attempt.id, 'time_expired');
     throw httpError(409, 'Time is over, your exam was submitted');
   }
   return attempt;
@@ -38,9 +33,9 @@ function secondsLeft(attempt) {
 
 // What the student is allowed to see. correctAnswer is NOT included
 async function studentView(attempt) {
-  const answers = await Answer.find({ attemptId: attempt._id });
+  const answers = await query('SELECT question_id, response FROM answers WHERE attempt_id = $1', [attempt.id]);
   return {
-    attemptId: attempt._id,
+    attemptId: attempt.id,
     status: attempt.status,
     startedAt: attempt.startedAt,
     endsAt: attempt.endsAt,
@@ -48,18 +43,17 @@ async function studentView(attempt) {
     questions: attempt.paper.map((q) => ({
       questionId: q.questionId, type: q.type, text: q.text, options: q.options, marks: q.marks,
     })),
-    answers: answers.map((a) => ({ questionId: a.questionId, response: a.response })),
+    answers,
   };
 }
 
 // Start the exam. If it was already started, give back the same paper and saved answers (resume)
 async function startExam(req, res) {
-  const exam = await Exam.findById(req.params.id);
+  const exam = await queryOne('SELECT * FROM exams WHERE id = $1', [req.params.id]);
   if (!exam || !exam.isPublished) throw httpError(404, 'Exam not found');
-  const enrolled = await Enrollment.findOne({ userId: req.user._id, courseId: exam.courseId });
-  if (!enrolled) throw httpError(403, 'You are not in this course');
+  if (!(await isEnrolled(req.user.id, exam.courseId))) throw httpError(403, 'You are not in this course');
 
-  let attempt = await Attempt.findOne({ examId: exam._id, studentId: req.user._id });
+  let attempt = await queryOne('SELECT * FROM attempts WHERE exam_id = $1 AND student_id = $2', [exam.id, req.user.id]);
   if (!attempt) {
     const now = new Date();
     if (now < exam.opensAt) throw httpError(403, 'Exam is not open yet');
@@ -70,10 +64,17 @@ async function startExam(req, res) {
     if (endsAt > exam.closesAt) endsAt = exam.closesAt;
 
     const paper = await generatePaper(exam);
-    attempt = await Attempt.create({ examId: exam._id, studentId: req.user._id, paper, startedAt: now, endsAt });
-    sendToTeacher(exam._id, 'attempt:status', { attemptId: attempt._id, status: 'active' });
+    // ON CONFLICT: if the student double-clicked "Start", the second request gets the first attempt
+    attempt = await queryOne(
+      `INSERT INTO attempts (exam_id, student_id, paper, started_at, ends_at)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (exam_id, student_id) DO NOTHING RETURNING *`,
+      [exam.id, req.user.id, JSON.stringify(paper), now, endsAt],
+    );
+    if (attempt) sendToTeacher(exam.id, 'attempt:status', { attemptId: attempt.id, status: 'active' });
+    else attempt = await queryOne('SELECT * FROM attempts WHERE exam_id = $1 AND student_id = $2', [exam.id, req.user.id]);
   } else if (attempt.status === 'in_progress' && new Date() >= attempt.endsAt) {
-    attempt = await submitAttempt(attempt._id, 'time_expired');
+    attempt = await submitAttempt(attempt.id, 'time_expired');
   }
   res.json(await studentView(attempt));
 }
@@ -91,33 +92,33 @@ async function autoSave(req, res) {
   const paperIds = attempt.paper.map((q) => String(q.questionId));
 
   // Read what is already saved, so that only changed answers are written
-  const saved = await Answer.find({ attemptId: attempt._id });
+  const saved = await query('SELECT question_id, response FROM answers WHERE attempt_id = $1', [attempt.id]);
 
   for (const answer of answers) {
     if (!paperIds.includes(String(answer.questionId))) throw httpError(400, 'Question is not in your paper');
 
+    const response = String(answer.response ?? '');
     const old = saved.find((s) => String(s.questionId) === String(answer.questionId));
-    if (old && old.response === answer.response) continue;
+    if (old && old.response === response) continue;
 
-    // upsert: update the answer, or create it if it does not exist
-    await Answer.updateOne(
-      { attemptId: attempt._id, questionId: answer.questionId },
-      { response: String(answer.response) },
-      { upsert: true },
+    // "upsert": insert the answer, or update it if this question already has one
+    await query(
+      `INSERT INTO answers (attempt_id, question_id, response) VALUES ($1, $2, $3)
+       ON CONFLICT (attempt_id, question_id) DO UPDATE SET response = EXCLUDED.response, updated_at = now()`,
+      [attempt.id, answer.questionId, response],
     );
   }
 
   if (currentQuestion !== undefined && currentQuestion !== attempt.currentQuestion) {
-    attempt.currentQuestion = currentQuestion;
-    await Attempt.updateOne({ _id: attempt._id }, { currentQuestion });
-    sendToTeacher(attempt.examId, 'attempt:progress', { attemptId: attempt._id, currentQuestion });
+    await query('UPDATE attempts SET current_question = $1 WHERE id = $2', [currentQuestion, attempt.id]);
+    sendToTeacher(attempt.examId, 'attempt:progress', { attemptId: attempt.id, currentQuestion });
   }
   res.json({ message: 'Saved', secondsLeft: secondsLeft(attempt) });
 }
 
 async function submitExam(req, res) {
   const attempt = await getRunningAttempt(req.user, req.params.id);
-  const result = await submitAttempt(attempt._id, 'manual');
+  const result = await submitAttempt(attempt.id, 'manual');
   res.json({ message: 'Exam submitted', objectiveScore: result.objectiveScore });
 }
 
@@ -137,13 +138,16 @@ async function uploadSnapshot(req, res) {
   if (!image || !/^data:image\/(jpeg|png);base64,/.test(image)) throw httpError(400, 'Send a JPEG or PNG image');
 
   if (violationId) {
-    const violation = await Violation.findOne({ _id: violationId, attemptId: attempt._id });
+    const violation = await queryOne('SELECT id FROM violations WHERE id = $1 AND attempt_id = $2', [violationId, attempt.id]);
     if (!violation) throw httpError(404, 'Violation not found');
   }
 
   const uploaded = await cloudinary.uploader.upload(image, { folder: 'examguard' });
-  const snapshot = await Snapshot.create({ attemptId: attempt._id, violationId, imageUrl: uploaded.secure_url });
-  sendToTeacher(attempt.examId, 'snapshot', { attemptId: attempt._id, imageUrl: snapshot.imageUrl });
+  const snapshot = await queryOne(
+    'INSERT INTO snapshots (attempt_id, violation_id, image_url) VALUES ($1, $2, $3) RETURNING *',
+    [attempt.id, violationId || null, uploaded.secure_url],
+  );
+  sendToTeacher(attempt.examId, 'snapshot', { attemptId: attempt.id, imageUrl: snapshot.imageUrl });
   res.status(201).json(snapshot);
 }
 
