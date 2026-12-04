@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS users (
   roll_no TEXT,
   department_id INTEGER REFERENCES departments(id),
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  token_version INTEGER NOT NULL DEFAULT 0, -- +1 on logout or password change: older login tokens stop working
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -220,3 +221,4 @@ ALTER TABLE violations ADD COLUMN IF NOT EXISTS detail TEXT;
 ALTER TABLE settings ADD COLUMN IF NOT EXISTS banned_apps JSONB;
 ALTER TABLE settings ADD COLUMN IF NOT EXISTS banned_sites JSONB;
 ALTER TABLE settings ADD COLUMN IF NOT EXISTS close_banned_apps BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0;

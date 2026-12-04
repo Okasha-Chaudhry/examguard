@@ -75,6 +75,18 @@ async function joinCourse(req, res) {
 }
 
 // List of students in a course
+// Teacher removes a student from the course. Their old exam attempts and submissions are kept.
+async function removeStudent(req, res) {
+  const course = await getMyCourse(req.user, req.params.id);
+  const removed = await queryOne(
+    'DELETE FROM enrollments WHERE course_id = $1 AND user_id = $2 RETURNING user_id',
+    [course.id, req.params.studentId],
+  );
+  if (!removed) throw httpError(404, 'This student is not in the course');
+  await addAuditLog(req.user, `removed student ${req.params.studentId} from ${course.title}`);
+  res.json({ message: 'Student removed from the course' });
+}
+
 async function getRoster(req, res) {
   const course = await getMyCourse(req.user, req.params.id);
   const students = await query(
@@ -86,4 +98,4 @@ async function getRoster(req, res) {
   res.json(students);
 }
 
-module.exports = { createCourse, getMyCourses, updateCourse, deleteCourse, joinCourse, getRoster };
+module.exports = { createCourse, getMyCourses, updateCourse, deleteCourse, joinCourse, getRoster, removeStudent };

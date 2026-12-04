@@ -32,15 +32,26 @@ async function updateUser(req, res) {
   if (!user) throw httpError(404, 'User not found');
   if (user.id === req.user.id) throw httpError(400, 'You cannot change your own account here');
 
-  const { name, role, isActive } = req.body;
+  const { name, email, role, isActive, rollNo, departmentId, password } = req.body;
+
+  // A new password (e.g. the user forgot it) also logs the user out everywhere
+  let passwordHash = null;
+  if (password !== undefined) {
+    if (String(password).length < 8) throw httpError(400, 'Password must be at least 8 characters');
+    passwordHash = await bcrypt.hash(String(password), 10);
+  }
+
   // COALESCE keeps the old value when the new one is not sent (null)
   const updated = await queryOne(
-    `UPDATE users SET name = COALESCE($1, name), role = COALESCE($2, role), is_active = COALESCE($3, is_active)
-     WHERE id = $4 RETURNING *`,
-    [name, role, isActive, user.id],
+    `UPDATE users SET name = COALESCE($1, name), email = COALESCE($2, email), role = COALESCE($3, role),
+       is_active = COALESCE($4, is_active), roll_no = COALESCE($5, roll_no), department_id = COALESCE($6, department_id),
+       password_hash = COALESCE($7, password_hash),
+       token_version = token_version + (CASE WHEN $7::text IS NULL THEN 0 ELSE 1 END)
+     WHERE id = $8 RETURNING *`,
+    [name, email === undefined ? null : cleanEmail(email), role, isActive, rollNo, departmentId, passwordHash, user.id],
   );
 
-  await addAuditLog(req.user, `updated user ${updated.email}`);
+  await addAuditLog(req.user, `updated user ${updated.email}${passwordHash ? ' (new password)' : ''}`);
   res.json(publicUser(updated));
 }
 
@@ -72,6 +83,30 @@ async function createDepartment(req, res) {
   );
   await addAuditLog(req.user, `created department ${department.name}`);
   res.status(201).json(department);
+}
+
+async function updateDepartment(req, res) {
+  const { name, code } = req.body;
+  const department = await queryOne(
+    'UPDATE departments SET name = COALESCE($1, name), code = COALESCE($2, code) WHERE id = $3 RETURNING *',
+    [name, code, req.params.id],
+  );
+  if (!department) throw httpError(404, 'Department not found');
+  await addAuditLog(req.user, `updated department ${department.name}`);
+  res.json(department);
+}
+
+async function deleteDepartment(req, res) {
+  let department;
+  try {
+    department = await queryOne('DELETE FROM departments WHERE id = $1 RETURNING *', [req.params.id]);
+  } catch (err) {
+    if (err.code === '23503') throw httpError(409, 'Users or courses are still in this department. Move them first.');
+    throw err;
+  }
+  if (!department) throw httpError(404, 'Department not found');
+  await addAuditLog(req.user, `deleted department ${department.name}`);
+  res.json({ message: 'Department deleted' });
 }
 
 async function getAllCourses(req, res) {
@@ -149,6 +184,6 @@ async function updateSecurityPolicy(req, res) {
 }
 
 module.exports = {
-  getUsers, createUser, updateUser, deleteUser, getDepartments, createDepartment,
+  getUsers, createUser, updateUser, deleteUser, getDepartments, createDepartment, updateDepartment, deleteDepartment,
   getAllCourses, getAuditLogs, getSecurityPolicy, updateSecurityPolicy,
 };

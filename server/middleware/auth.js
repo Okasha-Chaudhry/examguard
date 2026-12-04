@@ -13,6 +13,8 @@ async function getUserFromToken(token) {
   if (!Number.isInteger(data.userId)) throw httpError(401, 'Please log in again');
   const user = await queryOne('SELECT * FROM users WHERE id = $1', [data.userId]);
   if (!user || !user.isActive) throw httpError(401, 'Account is not active');
+  // After logout or a password change the version goes up, so this older token is refused
+  if ((data.tokenVersion || 0) !== user.tokenVersion) throw httpError(401, 'You were logged out. Please log in again');
   return user;
 }
 

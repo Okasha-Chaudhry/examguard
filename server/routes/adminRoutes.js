@@ -10,6 +10,8 @@ router.patch('/users/:id', admin.updateUser);
 router.delete('/users/:id', admin.deleteUser);
 router.get('/departments', admin.getDepartments);
 router.post('/departments', admin.createDepartment);
+router.patch('/departments/:id', admin.updateDepartment);
+router.delete('/departments/:id', admin.deleteDepartment);
 router.get('/courses', admin.getAllCourses);
 router.get('/audit-logs', admin.getAuditLogs);
 router.get('/security-policy', admin.getSecurityPolicy);
