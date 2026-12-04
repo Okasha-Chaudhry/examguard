@@ -34,15 +34,21 @@ function isBanned(name, bannedApps) {
   return bannedApps.some((banned) => name === banned || name.startsWith(`${banned} `));
 }
 
-// Banned programs that are running, grouped by name: [{ name, pids: [..] }]
+// Banned programs that are running, grouped by name: [{ name: 'chatgpt', pids: [1234, 5678] }]
+// (one app often runs as several processes)
 function findBanned(processes, bannedApps) {
-  const found = new Map();
+  const found = [];
   for (const proc of processes) {
-    if (proc.pid === process.pid || !isBanned(proc.name, bannedApps)) continue;
-    if (!found.has(proc.name)) found.set(proc.name, { name: proc.name, pids: [] });
-    found.get(proc.name).pids.push(proc.pid);
+    if (proc.pid === process.pid) continue; // never close ExamGuard itself
+    if (!isBanned(proc.name, bannedApps)) continue;
+    let app = found.find((item) => item.name === proc.name);
+    if (!app) {
+      app = { name: proc.name, pids: [] };
+      found.push(app);
+    }
+    app.pids.push(proc.pid);
   }
-  return [...found.values()];
+  return found;
 }
 
 // Close programs by their process ids. Gives back how many could be closed.
@@ -59,4 +65,4 @@ function closeProcesses(pids) {
   return closed;
 }
 
-module.exports = { listProcesses, findBanned, closeProcesses, isBanned };
+module.exports = { listProcesses, findBanned, closeProcesses };

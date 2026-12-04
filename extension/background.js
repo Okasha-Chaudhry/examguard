@@ -92,24 +92,28 @@ async function startExam(tabId) {
   await endExam(); // clean up anything left from an earlier exam
   await setExam({ tabId, disabledExtensions: [], reported: [] });
 
-  // 1) Block AI websites: open pages go to blocked.html, embedded parts are just blocked
+  // 1) Block AI websites
   const sites = policy.bannedSites;
-  await chrome.declarativeNetRequest.updateDynamicRules({
-    addRules: [
-      ...sites.map((site, i) => ({
-        id: SITE_RULE_START + i,
-        priority: 2,
-        action: { type: 'redirect', redirect: { extensionPath: `/blocked.html#${site}` } },
-        condition: { requestDomains: [site], resourceTypes: ['main_frame'] },
-      })),
-      ...(sites.length ? [{
-        id: BLOCK_EMBEDDED_RULE_ID,
-        priority: 2,
-        action: { type: 'block' },
-        condition: { requestDomains: sites, resourceTypes: ['sub_frame', 'xmlhttprequest', 'websocket', 'script'] },
-      }] : []),
-    ],
-  });
+  const rules = [];
+  // Opening the website in a tab shows blocked.html instead (one rule per website)
+  for (let i = 0; i < sites.length; i++) {
+    rules.push({
+      id: SITE_RULE_START + i,
+      priority: 2,
+      action: { type: 'redirect', redirect: { extensionPath: `/blocked.html#${sites[i]}` } },
+      condition: { requestDomains: [sites[i]], resourceTypes: ['main_frame'] },
+    });
+  }
+  // The same websites inside other pages (frames, scripts, API calls) are simply blocked
+  if (sites.length > 0) {
+    rules.push({
+      id: BLOCK_EMBEDDED_RULE_ID,
+      priority: 2,
+      action: { type: 'block' },
+      condition: { requestDomains: sites, resourceTypes: ['sub_frame', 'xmlhttprequest', 'websocket', 'script'] },
+    });
+  }
+  await chrome.declarativeNetRequest.updateDynamicRules({ addRules: rules });
 
   // AI websites that are already open in other tabs are replaced by the blocked page
   for (const tab of await chrome.tabs.query({})) {
@@ -122,8 +126,12 @@ async function startExam(tabId) {
   // 2) Turn off AI extensions until the exam ends
   const words = policy.aiBrowserExtensionWords;
   const all = await chrome.management.getAll();
-  const aiExtensions = all.filter((ext) => ext.type === 'extension' && ext.enabled && ext.id !== chrome.runtime.id
-    && words.some((word) => ext.name.toLowerCase().includes(word)));
+  const aiExtensions = all.filter((ext) => {
+    if (ext.type !== 'extension' || !ext.enabled) return false;
+    if (ext.id === chrome.runtime.id) return false; // not ExamGuard itself
+    const name = ext.name.toLowerCase();
+    return words.some((word) => name.includes(word)); // e.g. "ChatGPT Sidebar" contains "chatgpt"
+  });
 
   const exam = await getExam();
   for (const ext of aiExtensions) {

@@ -3,21 +3,34 @@ import { Injectable } from '@nestjs/common';
 import { v2 as cloudinary } from 'cloudinary';
 import { Request } from 'express';
 import { AccessService, isOnline } from '../common/access.service';
-import { clientAllowed, getClientKind } from '../common/client-kind';
+import { CLIENT_KINDS, VIOLATION_WEIGHTS } from '../common/constants';
 import { EventsGateway } from '../common/events.gateway';
 import { GradingService } from '../common/grading.service';
 import { httpError } from '../common/http-error';
 import { PaperService } from '../common/paper.service';
+import { getRiskLevel, PolicyService } from '../common/policy.service';
 import { DatabaseService } from '../database/database.service';
-import { ViolationService } from './violation.service';
 
-const CLIENT_NAMES = { extension: 'the ExamGuard Chrome extension', desktop: 'the ExamGuard desktop app' };
+// Which program sent this request: 'browser', 'extension' or 'desktop'.
+// The desktop app and the Chrome extension add the header "X-ExamGuard-Client: desktop/1.0.0"
+// (or extension/1.0.0) to every request to the API. A normal browser does not send it.
+// Note: a skilled student could fake this header. It stops normal students from simply
+// opening the exam in a plain browser; the real protection is in the app's own checks.
+function getClientKind(req: Request) {
+  const header = String(req.get('X-ExamGuard-Client') || '');
+  const kind = header.split('/')[0].toLowerCase();
+  if (CLIENT_KINDS.includes(kind)) return kind;
+  return 'browser';
+}
 
-// Some exams must be taken in the ExamGuard desktop app or with the Chrome extension
+// Some exams must be taken in the ExamGuard desktop app or with the Chrome extension.
+// The order is browser < extension < desktop, so the desktop app is also fine when the extension is required.
 function checkClient(req: Request, requiredClient: string) {
-  if (!clientAllowed(requiredClient, getClientKind(req))) {
-    throw httpError(403, `This exam must be taken in ${CLIENT_NAMES[requiredClient]}`);
-  }
+  const usedClient = getClientKind(req);
+  if (CLIENT_KINDS.indexOf(usedClient) >= CLIENT_KINDS.indexOf(requiredClient)) return;
+
+  if (requiredClient === 'desktop') throw httpError(403, 'This exam must be taken in the ExamGuard desktop app');
+  throw httpError(403, 'This exam must be taken in the ExamGuard Chrome extension');
 }
 
 function secondsLeft(attempt: any) {
@@ -34,7 +47,7 @@ export class AttemptsService {
     private access: AccessService,
     private papers: PaperService,
     private grading: GradingService,
-    private violations: ViolationService,
+    private policies: PolicyService,
     private events: EventsGateway,
   ) {}
 
@@ -175,12 +188,50 @@ export class AttemptsService {
     return { message: 'Exam submitted', objectiveScore: result.objectiveScore };
   }
 
-  // The page only reports the type (and a detail such as "ChatGPT.exe"). The server decides the weight
+  // US-07: save a violation, add its weight to the risk score and auto-submit at the limit.
+  // The page only reports the type (and a detail such as "ChatGPT.exe"). The server decides the weight.
   async reportViolation(user: any, body: any) {
     const attempt = await this.getRunningAttempt(user, body.attemptId);
     await this.access.markSeen(attempt.id);
-    const detail = body.detail ? String(body.detail).slice(0, 300) : null;
-    return this.violations.recordViolation(attempt, body.type, detail);
+
+    const type = body.type;
+    const knownTypes = Object.keys(VIOLATION_WEIGHTS);
+    if (!knownTypes.includes(type)) throw httpError(400, 'Unknown violation type');
+    let detail = null;
+    if (body.detail) detail = String(body.detail).slice(0, 300);
+
+    const policy = await this.policies.getPolicy();
+    const weight = policy.violationWeights[type];
+    const violation = await this.db.queryOne(
+      'INSERT INTO violations (attempt_id, type, weight, detail) VALUES ($1, $2, $3, $4) RETURNING *',
+      [attempt.id, type, weight, detail],
+    );
+
+    // "count = count + 1" adds to the old value inside the database, so two requests at once both count
+    const updated = await this.db.queryOne(
+      `UPDATE attempts SET violation_count = violation_count + 1, risk_score = risk_score + $1
+       WHERE id = $2 RETURNING *`,
+      [weight, attempt.id],
+    );
+
+    const result = {
+      violationId: violation.id,
+      attemptId: attempt.id,
+      type,
+      detail,
+      violationCount: updated.violationCount,
+      riskScore: updated.riskScore,
+      riskLevel: getRiskLevel(updated.riskScore, policy),
+      autoSubmitted: false,
+    };
+    this.events.sendToTeacher(attempt.examId, 'violation', result); // live update for the teacher
+
+    const exam = await this.db.queryOne('SELECT max_violations FROM exams WHERE id = $1', [attempt.examId]);
+    if (updated.violationCount >= exam.maxViolations) {
+      result.autoSubmitted = true;
+      await this.grading.submitAttempt(attempt.id, 'violation_limit');
+    }
+    return result;
   }
 
   // Webcam picture sent as a base64 data URL

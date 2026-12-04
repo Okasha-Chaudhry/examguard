@@ -51,7 +51,9 @@ export class ReportsService {
     pdf.moveDown();
     pdf.text('Violations:');
     for (const violation of violations) {
-      pdf.text(`- ${violation.occurredAt.toLocaleString()}  ${violation.type}${violation.detail ? ` (${violation.detail})` : ''}`);
+      let line = `- ${violation.occurredAt.toLocaleString()}  ${violation.type}`;
+      if (violation.detail) line += ` (${violation.detail})`;
+      pdf.text(line);
     }
     pdf.end();
   }

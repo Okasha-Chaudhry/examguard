@@ -19,8 +19,11 @@ async function bootstrap() {
 
   // A body that is not valid JSON (or too big) gets a normal { message } answer
   app.use((err: any, req: Request, res: Response, next: NextFunction) => {
-    const tooBig = err.type === 'entity.too.large';
-    res.status(err.status || 400).json({ message: tooBig ? 'The request is too large (max 2 MB)' : 'The request body is not valid JSON' });
+    if (err.type === 'entity.too.large') {
+      res.status(413).json({ message: 'The request is too large (max 2 MB)' });
+    } else {
+      res.status(400).json({ message: 'The request body is not valid JSON' });
+    }
   });
   // If a request has no body, use an empty object
   app.use((req: Request, res: Response, next: NextFunction) => {

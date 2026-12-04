@@ -6,16 +6,16 @@ import { Response } from 'express';
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   catch(err: any, host: ArgumentsHost) {
-    const res = host.switchToHttp().getResponse<Response>();
+    const res: Response = host.switchToHttp().getResponse();
     let status = 500;
     let message = err.message;
 
     if (err instanceof HttpException) {
       status = err.getStatus();
+      // Our own errors carry a text. Nest's built-in ones (e.g. 404 for an unknown route) carry an object.
       const body: any = err.getResponse();
-      message = typeof body === 'string' ? body : [].concat(body.message).join(', ');
-    } else if (err.status || err.statusCode) {
-      status = err.status || err.statusCode; // e.g. a request body that is not valid JSON
+      if (typeof body === 'string') message = body;
+      else message = String(body.message);
     }
 
     // PostgreSQL error codes, see https://www.postgresql.org/docs/current/errcodes-appendix.html

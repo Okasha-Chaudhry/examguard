@@ -15,10 +15,12 @@ async function seed() {
   }
 
   const passwordHash = await bcrypt.hash('Password123', 10);
-  const addUser = (name: string, email: string, role: string, rollNo: string) => db.queryOne(
-    'INSERT INTO users (name, email, role, roll_no, password_hash) VALUES ($1, $2, $3, $4, $5) RETURNING *',
-    [name, email, role, rollNo, passwordHash],
-  );
+  async function addUser(name: string, email: string, role: string, rollNo: string) {
+    return db.queryOne(
+      'INSERT INTO users (name, email, role, roll_no, password_hash) VALUES ($1, $2, $3, $4, $5) RETURNING *',
+      [name, email, role, rollNo, passwordHash],
+    );
+  }
   await addUser('Demo Admin', 'admin@examguard.test', 'admin', null);
   const teacher = await addUser('Demo Teacher', 'teacher@examguard.test', 'teacher', null);
   const student = await addUser('Demo Student', 'student@examguard.test', 'student', '000001');
@@ -34,17 +36,17 @@ async function seed() {
     [course.id, teacher.id],
   );
 
-  const questions: [string, string, string, string[], string, number][] = [
-    ['mcq', 'react', 'Which hook stores state?', ['useState', 'useRef', 'useMemo'], 'useState', 1],
-    ['mcq', 'node', 'Which system uses require()?', ['CommonJS', 'ES Modules', 'AMD'], 'CommonJS', 1],
-    ['true_false', 'node', 'Node.js runs outside the browser.', ['True', 'False'], 'True', 1],
-    ['short_answer', 'express', 'What is middleware?', [], null, 5],
+  const questions = [
+    { type: 'mcq', topic: 'react', text: 'Which hook stores state?', options: ['useState', 'useRef', 'useMemo'], correctAnswer: 'useState', marks: 1 },
+    { type: 'mcq', topic: 'node', text: 'Which system uses require()?', options: ['CommonJS', 'ES Modules', 'AMD'], correctAnswer: 'CommonJS', marks: 1 },
+    { type: 'true_false', topic: 'node', text: 'Node.js runs outside the browser.', options: ['True', 'False'], correctAnswer: 'True', marks: 1 },
+    { type: 'short_answer', topic: 'express', text: 'What is middleware?', options: [], correctAnswer: null, marks: 5 },
   ];
-  for (const [type, topic, text, options, correctAnswer, marks] of questions) {
+  for (const q of questions) {
     await db.query(
       `INSERT INTO questions (bank_id, type, topic, text, options, correct_answer, marks)
        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [bank.id, type, topic, text, options, correctAnswer, marks],
+      [bank.id, q.type, q.topic, q.text, q.options, q.correctAnswer, q.marks],
     );
   }
 

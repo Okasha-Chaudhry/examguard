@@ -56,22 +56,27 @@ export class PlagiarismService {
       [exam.id],
     );
 
-    // Group the short answers by question
-    const byQuestion = new Map<number, { text: string; answers: any[] }>();
+    // Group the short answers by question: { 12: { questionId, text, answers: [...] }, ... }
+    const byQuestion = {};
     for (const row of rows) {
       const question = row.paper.find((q: any) => q.questionId === row.questionId);
       if (!question || question.type !== 'short_answer') continue; // MCQ answers are meant to be the same
 
-      if (!byQuestion.has(row.questionId)) byQuestion.set(row.questionId, { text: question.text, answers: [] });
-      byQuestion.get(row.questionId).answers.push({
+      if (!byQuestion[row.questionId]) {
+        byQuestion[row.questionId] = { questionId: row.questionId, text: question.text, answers: [] };
+      }
+      byQuestion[row.questionId].answers.push({
         studentId: row.studentId, name: row.name, rollNo: row.rollNo, ref: row.attemptId, text: row.response,
       });
     }
 
+    const groups: any[] = Object.values(byQuestion);
     const questions = [];
-    for (const [questionId, { text, answers }] of byQuestion) {
-      const pairs = findSimilarPairs(answers, text, threshold);
-      if (pairs.length > 0) questions.push({ questionId, question: text, answersChecked: answers.length, pairs });
+    for (const group of groups) {
+      const pairs = findSimilarPairs(group.answers, group.text, threshold);
+      if (pairs.length > 0) {
+        questions.push({ questionId: group.questionId, question: group.text, answersChecked: group.answers.length, pairs });
+      }
     }
 
     // Students who appear in at least one flagged pair
@@ -87,7 +92,7 @@ export class PlagiarismService {
     return {
       exam: exam.title,
       threshold: Math.round(threshold * 100),
-      shortAnswerQuestions: byQuestion.size,
+      shortAnswerQuestions: groups.length,
       studentsFlagged: flagged.size,
       questions,
     };

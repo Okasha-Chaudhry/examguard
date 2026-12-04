@@ -67,7 +67,8 @@ const ExamGuardClient = {
     });
   },
 
-  get info() {
+  // { client: 'desktop', version: '1.0.0' }
+  getInfo() {
     return clientInfo;
   },
 

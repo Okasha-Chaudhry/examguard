@@ -9,10 +9,11 @@ const { closeProcesses } = require('./checks/processes');
 const config = require('./config.json');
 const { version } = require('./package.json');
 
-const FRONTEND_URL = process.env.EXAMGUARD_FRONTEND_URL || config.frontendUrl;
-const API_URL = (process.env.EXAMGUARD_API_URL || config.apiUrl).replace(/\/$/, '');
-// Dev mode: normal window and DevTools, for building the frontend. Never use it in a real exam.
-const DEV_MODE = config.devMode || process.env.EXAMGUARD_DEV === '1' || process.argv.includes('--dev');
+// The website and server links are set in config.json
+const FRONTEND_URL = config.frontendUrl;
+const API_URL = config.apiUrl.replace(/\/$/, ''); // without a "/" at the end
+// Dev mode (npm run dev): normal window and DevTools, for building the frontend. Never use it in a real exam.
+const DEV_MODE = process.argv.includes('--dev');
 
 let win;
 let policy = null;
@@ -100,7 +101,6 @@ function createWindow() {
     height: 800,
     kiosk: !DEV_MODE, // full screen, no taskbar, no title bar
     autoHideMenuBar: true,
-    show: process.env.EXAMGUARD_SELFTEST !== '1',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -119,14 +119,16 @@ function createWindow() {
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
-  // Block keys that open DevTools, view source or print
+  // Block keys that open DevTools (F12, Ctrl+Shift+I/J/C), view source (Ctrl+U), print (Ctrl+P) or save (Ctrl+S)
   win.webContents.on('before-input-event', (event, input) => {
     if (DEV_MODE) return;
     const key = input.key.toLowerCase();
-    const ctrl = input.control || input.meta;
-    if (key === 'f12' || (ctrl && input.shift && ['i', 'j', 'c'].includes(key)) || (ctrl && ['u', 'p', 's'].includes(key))) {
-      event.preventDefault();
-    }
+    const ctrl = input.control || input.meta; // meta = Cmd key on Mac
+    let blocked = false;
+    if (key === 'f12') blocked = true;
+    if (ctrl && input.shift && ['i', 'j', 'c'].includes(key)) blocked = true;
+    if (ctrl && ['u', 'p', 's'].includes(key)) blocked = true;
+    if (blocked) event.preventDefault();
   });
 
   // The window cannot be closed while an exam is running
@@ -141,7 +143,10 @@ function createWindow() {
 
   // Keep the exam window in front during the exam
   win.on('blur', () => {
-    if (examActive && !DEV_MODE) setTimeout(() => win && !win.isDestroyed() && win.focus(), 200);
+    if (!examActive || DEV_MODE) return;
+    setTimeout(() => {
+      if (!win.isDestroyed()) win.focus();
+    }, 200);
   });
 
   win.webContents.on('did-fail-load', (event, code, description, url, isMainFrame) => {

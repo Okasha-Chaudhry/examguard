@@ -13,13 +13,13 @@ export class AuthGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext) {
     const targets = [context.getHandler(), context.getClass()];
-    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) return true;
+    if (this.reflector.getAllAndOverride(IS_PUBLIC, targets)) return true;
 
     const req = context.switchToHttp().getRequest();
     const token = String(req.headers.authorization || '').replace('Bearer ', '');
     req.user = await this.tokens.getUserFromToken(token);
 
-    const roles = this.reflector.getAllAndOverride<string[]>(ROLES, targets);
+    const roles = this.reflector.getAllAndOverride(ROLES, targets);
     if (roles && !roles.includes(req.user.role)) throw httpError(403, 'You are not allowed to do this');
     return true;
   }

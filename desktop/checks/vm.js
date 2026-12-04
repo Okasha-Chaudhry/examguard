@@ -40,4 +40,4 @@ async function detectVm() {
   return { isVm, detail: info };
 }
 
-module.exports = { detectVm, VM_WORDS };
+module.exports = { detectVm };

@@ -26,26 +26,25 @@ export class AssignmentsService {
   }
 
   // Ask the AI for a score and save it. Errors are saved too, so the teacher can retry.
+  // "submitted_at = $" and "status <> 'approved'": save only if the student did not re-submit
+  // and the teacher did not approve while the AI was working.
   private async runAIGrading(submission: any, assignment: any) {
-    let sql: string;
-    let params: any[];
     try {
-      const { score, reason } = await gradeWithAI(assignment, submission.text);
-      sql = "UPDATE submissions SET ai_score = $1, ai_reason = $2, ai_error = NULL, status = 'ai_graded'";
-      params = [score, reason];
+      const result = await gradeWithAI(assignment, submission.text);
+      await this.db.query(
+        `UPDATE submissions SET ai_score = $1, ai_reason = $2, ai_error = NULL, status = 'ai_graded'
+         WHERE id = $3 AND submitted_at = $4 AND status <> 'approved'`,
+        [result.score, result.reason, submission.id, submission.submittedAt],
+      );
     } catch (err) {
       console.log('AI grading failed:', err.message);
-      sql = 'UPDATE submissions SET ai_error = $1';
-      params = [err.message];
+      await this.db.query(
+        `UPDATE submissions SET ai_error = $1
+         WHERE id = $2 AND submitted_at = $3 AND status <> 'approved'`,
+        [err.message, submission.id, submission.submittedAt],
+      );
     }
-
-    // Save only if the student did not re-submit and the teacher did not approve while the AI was working
-    const n = params.length;
-    const saved = await this.db.queryOne(
-      `${sql} WHERE id = $${n + 1} AND submitted_at = $${n + 2} AND status <> 'approved' RETURNING *`,
-      [...params, submission.id, submission.submittedAt],
-    );
-    return saved || this.db.queryOne('SELECT * FROM submissions WHERE id = $1', [submission.id]);
+    return this.db.queryOne('SELECT * FROM submissions WHERE id = $1', [submission.id]);
   }
 
   // ---------- Teacher ----------
@@ -96,10 +95,14 @@ export class AssignmentsService {
        WHERE s.assignment_id = $1 ORDER BY s.submitted_at`,
       [assignment.id],
     );
-    return rows.map(({ studentName, studentEmail, studentRollNo, ...submission }) => ({
-      ...submission,
-      student: { id: submission.studentId, name: studentName, email: studentEmail, rollNo: studentRollNo },
-    }));
+    // Put the student's details together in one "student" object
+    for (const row of rows) {
+      row.student = { id: row.studentId, name: row.studentName, email: row.studentEmail, rollNo: row.studentRollNo };
+      delete row.studentName;
+      delete row.studentEmail;
+      delete row.studentRollNo;
+    }
+    return rows;
   }
 
   // Run the AI again on one submission (e.g. after an error or a rubric change)
@@ -125,18 +128,21 @@ export class AssignmentsService {
       [score, feedback, user.id, submission.id],
     );
 
-    const changed = submission.aiScore !== null && score !== submission.aiScore;
-    await this.access.addAuditLog(user, `approved submission ${submission.id} with ${score}${changed ? ` (AI gave ${submission.aiScore})` : ''}`);
+    // The audit log notes when the teacher changed the AI's score
+    let logText = `approved submission ${submission.id} with ${score}`;
+    if (submission.aiScore !== null && score !== submission.aiScore) logText += ` (AI gave ${submission.aiScore})`;
+    await this.access.addAuditLog(user, logText);
     return saved;
   }
 
   // Students see their marks only after this, and only approved ones
   async publishResults(user: any, id: string) {
     const assignment = await this.getMyAssignment(user, id);
-    const { notApproved } = await this.db.queryOne(
+    const count = await this.db.queryOne(
       "SELECT COUNT(*)::int AS not_approved FROM submissions WHERE assignment_id = $1 AND status <> 'approved'",
       [assignment.id],
     );
+    const notApproved = count.notApproved;
     if (notApproved > 0) throw httpError(409, `${notApproved} submission(s) still need your approval`);
 
     return this.db.queryOne('UPDATE assignments SET results_published = TRUE WHERE id = $1 RETURNING *', [assignment.id]);

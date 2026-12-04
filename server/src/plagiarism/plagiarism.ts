@@ -12,7 +12,7 @@
 
 const SHINGLE_SIZE = 3;
 export const MIN_WORDS = 8; // shorter answers are skipped: "useState" written by everyone is not copying
-export const DEFAULT_THRESHOLD = 0.5; // flag a pair at 50% similarity
+const DEFAULT_THRESHOLD = 0.5; // flag a pair at 50% similarity
 const OVERLAP_THRESHOLD = 0.8; // or when 80% of the shorter answer appears in the other one
 const LONG_MATCH_WORDS = 12; // or when 12+ words in a row are the same
 
@@ -74,7 +74,13 @@ export function findSimilarPairs(answers: any[], question = '', threshold = DEFA
     for (let j = i + 1; j < prepared.length; j++) {
       const a = prepared[i];
       const b = prepared[j];
-      const [small, big] = a.shingles.size <= b.shingles.size ? [a, b] : [b, a];
+      // "small" is the answer with fewer phrases, "big" the other one
+      let small = a;
+      let big = b;
+      if (a.shingles.size > b.shingles.size) {
+        small = b;
+        big = a;
+      }
 
       let shared = 0;
       for (const s of small.shingles) if (big.shingles.has(s)) shared++;

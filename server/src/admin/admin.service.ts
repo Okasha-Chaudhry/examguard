@@ -8,13 +8,35 @@ import { httpError } from '../common/http-error';
 import { PolicyService } from '../common/policy.service';
 import { DatabaseService } from '../database/database.service';
 
-// A list of names in lowercase, without empty or repeated entries
-function cleanList(list: any, name: string, clean: (item: string) => string) {
-  if (!Array.isArray(list) || !list.every((item) => typeof item === 'string')) {
-    throw httpError(400, `${name} must be a list of text`);
+// Check that the admin sent a list of text, e.g. ["chatgpt", "ollama"]
+function checkTextList(list: any, name: string) {
+  if (!Array.isArray(list)) throw httpError(400, `${name} must be a list of text`);
+  for (const item of list) {
+    if (typeof item !== 'string') throw httpError(400, `${name} must be a list of text`);
   }
-  const cleaned = list.map((item) => clean(item.trim().toLowerCase())).filter(Boolean);
-  return [...new Set(cleaned)];
+}
+
+// "  ChatGPT.exe" -> "chatgpt". Empty and repeated names are left out.
+function cleanAppList(list: string[]) {
+  const result = [];
+  for (const item of list) {
+    const app = item.trim().toLowerCase().replace(/\.exe$/, '');
+    if (app && !result.includes(app)) result.push(app);
+  }
+  return result;
+}
+
+// "https://www.Claude.ai/new" -> "claude.ai". Empty and repeated sites are left out.
+function cleanSiteList(list: string[]) {
+  const result = [];
+  for (const item of list) {
+    let site = item.trim().toLowerCase();
+    site = site.replace(/^https?:\/\//, ''); // remove http:// or https://
+    site = site.replace(/^www\./, ''); // remove www.
+    site = site.split('/')[0]; // remove the path after the domain
+    if (site && !result.includes(site)) result.push(site);
+  }
+  return result;
 }
 
 @Injectable()
@@ -48,26 +70,35 @@ export class AdminService {
     if (!user) throw httpError(404, 'User not found');
     if (user.id === admin.id) throw httpError(400, 'You cannot change your own account here');
 
-    const { name, email, role, isActive, rollNo, departmentId, password } = body;
+    const { name, role, isActive, rollNo, departmentId, password } = body;
+    let email = null;
+    if (body.email !== undefined) email = cleanEmail(body.email);
 
-    // A new password (e.g. the user forgot it) also logs the user out everywhere
-    let passwordHash = null;
-    if (password !== undefined) {
-      if (String(password).length < 8) throw httpError(400, 'Password must be at least 8 characters');
-      passwordHash = await bcrypt.hash(String(password), 10);
+    // A new password (e.g. the user forgot it). Checked first, so nothing is saved if it is too short.
+    if (password !== undefined && String(password).length < 8) {
+      throw httpError(400, 'Password must be at least 8 characters');
     }
 
     // COALESCE keeps the old value when the new one is not sent (null)
-    const updated = await this.db.queryOne(
+    let updated = await this.db.queryOne(
       `UPDATE users SET name = COALESCE($1, name), email = COALESCE($2, email), role = COALESCE($3, role),
-         is_active = COALESCE($4, is_active), roll_no = COALESCE($5, roll_no), department_id = COALESCE($6, department_id),
-         password_hash = COALESCE($7, password_hash),
-         token_version = token_version + (CASE WHEN $7::text IS NULL THEN 0 ELSE 1 END)
-       WHERE id = $8 RETURNING *`,
-      [name, email === undefined ? null : cleanEmail(email), role, isActive, rollNo, departmentId, passwordHash, user.id],
+         is_active = COALESCE($4, is_active), roll_no = COALESCE($5, roll_no), department_id = COALESCE($6, department_id)
+       WHERE id = $7 RETURNING *`,
+      [name, email, role, isActive, rollNo, departmentId, user.id],
     );
 
-    await this.access.addAuditLog(admin, `updated user ${updated.email}${passwordHash ? ' (new password)' : ''}`);
+    let logText = `updated user ${updated.email}`;
+    if (password !== undefined) {
+      // Save the new password and log the user out everywhere (token_version + 1)
+      const passwordHash = await bcrypt.hash(String(password), 10);
+      updated = await this.db.queryOne(
+        'UPDATE users SET password_hash = $1, token_version = token_version + 1 WHERE id = $2 RETURNING *',
+        [passwordHash, user.id],
+      );
+      logText += ' (new password)';
+    }
+
+    await this.access.addAuditLog(admin, logText);
     return publicUser(updated);
   }
 
@@ -165,9 +196,13 @@ export class AdminService {
     }
 
     // Allow / ban lists: send the whole new list (to allow an app, leave it out of bannedApps)
-    if (bannedApps !== undefined) policy.bannedApps = cleanList(bannedApps, 'bannedApps', (app) => app.replace(/\.exe$/, ''));
+    if (bannedApps !== undefined) {
+      checkTextList(bannedApps, 'bannedApps');
+      policy.bannedApps = cleanAppList(bannedApps);
+    }
     if (bannedSites !== undefined) {
-      policy.bannedSites = cleanList(bannedSites, 'bannedSites', (site) => site.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0]);
+      checkTextList(bannedSites, 'bannedSites');
+      policy.bannedSites = cleanSiteList(bannedSites);
     }
     if (closeBannedApps !== undefined) {
       if (typeof closeBannedApps !== 'boolean') throw httpError(400, 'closeBannedApps must be true or false');
