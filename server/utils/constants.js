@@ -8,4 +8,8 @@ const VIOLATION_WEIGHTS = {
   camera_off: 8,
 };
 
-module.exports = { VIOLATION_WEIGHTS };
+// A student counts as "online" if the exam page contacted the server in the last 30 seconds.
+// The page auto-saves every 5 seconds, so a live page is always inside this window.
+const PRESENCE_TIMEOUT_SEC = 30;
+
+module.exports = { VIOLATION_WEIGHTS, PRESENCE_TIMEOUT_SEC };

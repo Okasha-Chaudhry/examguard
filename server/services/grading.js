@@ -1,6 +1,6 @@
 // Auto-grading and submitting
 const { query, queryOne } = require('../config/db');
-const { sendToTeacher } = require('../socket');
+const { sendToTeacher, sendToStudent } = require('../socket');
 
 // MCQ and True/False are marked automatically. Short answers wait for the teacher
 async function gradeAttempt(attempt) {
@@ -32,18 +32,19 @@ async function gradeAttempt(attempt) {
   );
 }
 
-// reason: manual, time_expired or violation_limit
+// reason: manual, time_expired, violation_limit, teacher or exam_closed
 async function submitAttempt(attemptId, reason) {
-  // Changes only if it is still running, so it cannot be submitted twice
+  // Changes only if it is not submitted yet, so it cannot be submitted twice
   const attempt = await queryOne(
     `UPDATE attempts SET status = 'submitted', submit_reason = $1
-     WHERE id = $2 AND status = 'in_progress' RETURNING *`,
+     WHERE id = $2 AND status IN ('in_progress', 'blocked') RETURNING *`,
     [reason, attemptId],
   );
   if (!attempt) return queryOne('SELECT * FROM attempts WHERE id = $1', [attemptId]);
 
   const graded = await gradeAttempt(attempt);
   sendToTeacher(attempt.examId, 'attempt:status', { attemptId: attempt.id, status: 'submitted', reason });
+  sendToStudent(attempt.id, 'attempt:submitted', { reason });
   return graded;
 }
 

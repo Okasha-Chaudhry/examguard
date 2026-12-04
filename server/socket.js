@@ -1,7 +1,7 @@
-// Socket.io: live updates for the teacher's monitoring screen (US-09)
+// Socket.io: live updates between the teacher's monitor and the student's exam page (US-09)
 const { Server } = require('socket.io');
 const { getUserFromToken } = require('./middleware/auth');
-const { getMyExam } = require('./utils/helpers');
+const { getMyExam, markSeen } = require('./utils/helpers');
 const { queryOne } = require('./config/db');
 
 let io;
@@ -9,6 +9,21 @@ let io;
 // Send an event to all teachers watching this exam
 function sendToTeacher(examId, event, data) {
   if (io) io.to(`exam:${examId}`).emit(event, data);
+}
+
+// Send an event to the student doing this attempt (e.g. "you are blocked")
+function sendToStudent(attemptId, event, data) {
+  if (io) io.to(`attempt:${attemptId}`).emit(event, data);
+}
+
+// The student's own attempt, if it is not submitted yet
+async function getOpenAttempt(user, attemptId) {
+  const attempt = await queryOne(
+    'SELECT * FROM attempts WHERE id = $1 AND student_id = $2',
+    [attemptId, user.id],
+  ).catch(() => null);
+  if (!attempt || attempt.status === 'submitted') return null;
+  return attempt;
 }
 
 function setupSocket(server) {
@@ -37,15 +52,19 @@ function setupSocket(server) {
       }
     });
 
-    // Student says "I am online"
+    // Student opens the exam page and says "I am online"
     socket.on('attempt:join', async (attemptId) => {
-      const attempt = await queryOne(
-        'SELECT * FROM attempts WHERE id = $1 AND student_id = $2',
-        [attemptId, socket.user.id],
-      ).catch(() => null);
-      if (!attempt || attempt.status === 'submitted') return;
+      const attempt = await getOpenAttempt(socket.user, attemptId);
+      if (!attempt) return;
       socket.attempt = attempt;
-      sendToTeacher(attempt.examId, 'attempt:status', { attemptId: attempt.id, status: 'active' });
+      socket.join(`attempt:${attempt.id}`); // so the teacher's block / resume reaches this page
+      await markSeen(attempt.id).catch(() => {});
+      sendToTeacher(attempt.examId, 'attempt:status', { attemptId: attempt.id, status: 'online' });
+    });
+
+    // Student page sends this every few seconds while it is open
+    socket.on('attempt:heartbeat', async () => {
+      if (socket.attempt) await markSeen(socket.attempt.id).catch(() => {});
     });
 
     socket.on('disconnect', () => {
@@ -56,4 +75,4 @@ function setupSocket(server) {
   });
 }
 
-module.exports = { setupSocket, sendToTeacher };
+module.exports = { setupSocket, sendToTeacher, sendToStudent };

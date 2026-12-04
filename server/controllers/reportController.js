@@ -3,15 +3,9 @@ const ExcelJS = require('exceljs');
 const PDFDocument = require('pdfkit');
 const { query, queryOne } = require('../config/db');
 const { gradeAttempt } = require('../services/grading');
-const { httpError, getMyExam, getPolicy, getRiskLevel, addAuditLog } = require('../utils/helpers');
-
-// Attempt of an exam that belongs to this teacher
-async function getTeacherAttempt(user, attemptId) {
-  const attempt = await queryOne('SELECT * FROM attempts WHERE id = $1', [attemptId]);
-  if (!attempt) throw httpError(404, 'Attempt not found');
-  const exam = await getMyExam(user, attempt.examId);
-  return { attempt, exam };
-}
+const {
+  httpError, getMyExam, getTeacherAttempt, getPolicy, getRiskLevel, addAuditLog,
+} = require('../utils/helpers');
 
 // Collect everything needed for one report
 async function buildReport(user, attemptId) {
@@ -65,9 +59,9 @@ async function downloadExcel(req, res) {
 
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('Results');
-  sheet.addRow(['Roll No', 'Name', 'Status', 'Score', 'Out of', 'Violations', 'Risk Score']);
+  sheet.addRow(['Roll No', 'Name', 'Status', 'Submitted by', 'Score', 'Out of', 'Violations', 'Risk Score']);
   for (const a of attempts) {
-    sheet.addRow([a.rollNo, a.name, a.status, a.totalScore, a.maxScore, a.violationCount, a.riskScore]);
+    sheet.addRow([a.rollNo, a.name, a.status, a.submitReason, a.totalScore, a.maxScore, a.violationCount, a.riskScore]);
   }
 
   res.attachment('results.xlsx');

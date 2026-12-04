@@ -68,6 +68,7 @@ CREATE TABLE IF NOT EXISTS exams (
   opens_at TIMESTAMPTZ NOT NULL,
   closes_at TIMESTAMPTZ NOT NULL,
   max_violations INTEGER NOT NULL DEFAULT 5 CHECK (max_violations >= 1),
+  attendance_required BOOLEAN NOT NULL DEFAULT FALSE, -- only students marked present can start and submit
   -- Paper rules, e.g. [{ "type": "mcq", "topic": "react", "count": 3 }]
   distribution JSONB NOT NULL DEFAULT '[]',
   is_published BOOLEAN NOT NULL DEFAULT FALSE,
@@ -86,8 +87,12 @@ CREATE TABLE IF NOT EXISTS attempts (
   paper JSONB NOT NULL,
   started_at TIMESTAMPTZ NOT NULL,
   ends_at TIMESTAMPTZ NOT NULL, -- decided by the server
-  status TEXT NOT NULL DEFAULT 'in_progress' CHECK (status IN ('in_progress', 'submitted')),
-  submit_reason TEXT, -- manual, time_expired or violation_limit
+  -- blocked = paused by the teacher. The timer does not run while blocked.
+  status TEXT NOT NULL DEFAULT 'in_progress' CHECK (status IN ('in_progress', 'blocked', 'submitted')),
+  submit_reason TEXT, -- manual, time_expired, violation_limit, teacher or exam_closed
+  blocked_at TIMESTAMPTZ,
+  block_reason TEXT,
+  last_seen_at TIMESTAMPTZ, -- last time the student's exam page contacted the server
   current_question INTEGER NOT NULL DEFAULT 0,
   violation_count INTEGER NOT NULL DEFAULT 0,
   risk_score DOUBLE PRECISION NOT NULL DEFAULT 0,
@@ -180,3 +185,24 @@ CREATE TABLE IF NOT EXISTS submissions (
   approved_at TIMESTAMPTZ,
   UNIQUE (assignment_id, student_id)
 );
+
+-- Students the teacher marked as present in the lab for one exam
+CREATE TABLE IF NOT EXISTS exam_attendance (
+  exam_id INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+  student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  marked_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  marked_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (exam_id, student_id)
+);
+
+-- ---------------------------------------------------------------------------
+-- Updates for databases made with an older version of this file.
+-- CREATE TABLE IF NOT EXISTS does not add new columns to a table that exists,
+-- so they are added here. Running these again changes nothing.
+-- ---------------------------------------------------------------------------
+ALTER TABLE exams ADD COLUMN IF NOT EXISTS attendance_required BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE attempts ADD COLUMN IF NOT EXISTS blocked_at TIMESTAMPTZ;
+ALTER TABLE attempts ADD COLUMN IF NOT EXISTS block_reason TEXT;
+ALTER TABLE attempts ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ;
+ALTER TABLE attempts DROP CONSTRAINT IF EXISTS attempts_status_check;
+ALTER TABLE attempts ADD CONSTRAINT attempts_status_check CHECK (status IN ('in_progress', 'blocked', 'submitted'));

@@ -1,6 +1,6 @@
 // Small functions used by many controllers
 const { query, queryOne } = require('../config/db');
-const { VIOLATION_WEIGHTS } = require('./constants');
+const { VIOLATION_WEIGHTS, PRESENCE_TIMEOUT_SEC } = require('./constants');
 
 // Make an error with a status code, e.g. throw httpError(404, 'Exam not found')
 function httpError(status, message) {
@@ -25,6 +25,31 @@ async function getMyExam(user, examId) {
   if (!exam) throw httpError(404, 'Exam not found');
   await getMyCourse(user, exam.courseId);
   return exam;
+}
+
+// Attempt of an exam that belongs to this teacher
+async function getTeacherAttempt(user, attemptId) {
+  const attempt = await queryOne('SELECT * FROM attempts WHERE id = $1', [attemptId]);
+  if (!attempt) throw httpError(404, 'Attempt not found');
+  const exam = await getMyExam(user, attempt.examId);
+  return { attempt, exam };
+}
+
+// Did the teacher mark this student present for this exam?
+async function isMarkedPresent(examId, studentId) {
+  const row = await queryOne('SELECT 1 FROM exam_attendance WHERE exam_id = $1 AND student_id = $2', [examId, studentId]);
+  return row !== null;
+}
+
+// Is the student's exam page live? (it contacted the server a few seconds ago)
+function isOnline(attempt) {
+  if (!attempt.lastSeenAt) return false;
+  return Date.now() - attempt.lastSeenAt.getTime() <= PRESENCE_TIMEOUT_SEC * 1000;
+}
+
+// The student's exam page just contacted the server
+async function markSeen(attemptId) {
+  await query('UPDATE attempts SET last_seen_at = now() WHERE id = $1', [attemptId]);
 }
 
 // Is this student in this course?
@@ -53,4 +78,7 @@ async function addAuditLog(user, action) {
   await query('INSERT INTO audit_logs (user_id, action) VALUES ($1, $2)', [user.id, action]);
 }
 
-module.exports = { httpError, getMyCourse, getMyExam, isEnrolled, getPolicy, getRiskLevel, addAuditLog };
+module.exports = {
+  httpError, getMyCourse, getMyExam, getTeacherAttempt, isEnrolled, isMarkedPresent,
+  isOnline, markSeen, getPolicy, getRiskLevel, addAuditLog,
+};

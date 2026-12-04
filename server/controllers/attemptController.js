@@ -5,7 +5,9 @@ const generatePaper = require('../services/paperGenerator');
 const { submitAttempt } = require('../services/grading');
 const recordViolation = require('../services/violation');
 const { sendToTeacher } = require('../socket');
-const { httpError, isEnrolled } = require('../utils/helpers');
+const {
+  httpError, isEnrolled, isMarkedPresent, isOnline, markSeen,
+} = require('../utils/helpers');
 
 // Get an attempt only if it belongs to the logged in student
 async function getOwnAttempt(user, attemptId) {
@@ -18,6 +20,8 @@ async function getOwnAttempt(user, attemptId) {
 async function getRunningAttempt(user, attemptId) {
   const attempt = await getOwnAttempt(user, attemptId);
   if (attempt.status === 'submitted') throw httpError(409, 'This attempt is already submitted');
+  // 423 = "Locked": nothing can be saved or submitted while the teacher has paused the exam
+  if (attempt.status === 'blocked') throw httpError(423, 'Your exam is paused by your teacher');
 
   if (new Date() >= attempt.endsAt) {
     await submitAttempt(attempt.id, 'time_expired');
@@ -28,7 +32,9 @@ async function getRunningAttempt(user, attemptId) {
 
 function secondsLeft(attempt) {
   if (attempt.status === 'submitted') return 0;
-  return Math.max(0, Math.round((attempt.endsAt - new Date()) / 1000));
+  // While blocked the clock is stopped at the moment of blocking
+  const now = attempt.status === 'blocked' ? attempt.blockedAt : new Date();
+  return Math.max(0, Math.round((attempt.endsAt - now) / 1000));
 }
 
 // What the student is allowed to see. correctAnswer is NOT included
@@ -40,6 +46,7 @@ async function studentView(attempt) {
     startedAt: attempt.startedAt,
     endsAt: attempt.endsAt,
     secondsLeft: secondsLeft(attempt),
+    blockReason: attempt.status === 'blocked' ? attempt.blockReason : undefined,
     questions: attempt.paper.map((q) => ({
       questionId: q.questionId, type: q.type, text: q.text, options: q.options, marks: q.marks,
     })),
@@ -58,6 +65,9 @@ async function startExam(req, res) {
     const now = new Date();
     if (now < exam.opensAt) throw httpError(403, 'Exam is not open yet');
     if (now >= exam.closesAt) throw httpError(403, 'Exam is closed');
+    if (exam.attendanceRequired && !(await isMarkedPresent(exam.id, req.user.id))) {
+      throw httpError(403, 'Your teacher has not marked you present for this exam');
+    }
 
     // End time = start + duration, but never after the closing time
     let endsAt = new Date(now.getTime() + exam.durationMin * 60 * 1000);
@@ -76,17 +86,20 @@ async function startExam(req, res) {
   } else if (attempt.status === 'in_progress' && new Date() >= attempt.endsAt) {
     attempt = await submitAttempt(attempt.id, 'time_expired');
   }
+  if (attempt.status !== 'submitted') await markSeen(attempt.id);
   res.json(await studentView(attempt));
 }
 
 async function getAttempt(req, res) {
   const attempt = await getOwnAttempt(req.user, req.params.id);
+  if (attempt.status !== 'submitted') await markSeen(attempt.id);
   res.json(await studentView(attempt));
 }
 
 // The frontend calls this every 5 seconds
 async function autoSave(req, res) {
   const attempt = await getRunningAttempt(req.user, req.params.id);
+  await markSeen(attempt.id); // auto-save every 5 seconds also shows the page is live
   const { answers = [], currentQuestion } = req.body;
   if (!Array.isArray(answers)) throw httpError(400, 'answers must be a list');
   const paperIds = attempt.paper.map((q) => String(q.questionId));
@@ -118,6 +131,16 @@ async function autoSave(req, res) {
 
 async function submitExam(req, res) {
   const attempt = await getRunningAttempt(req.user, req.params.id);
+
+  // Only a student who is present can submit (teacher's attendance + live exam page)
+  const exam = await queryOne('SELECT attendance_required FROM exams WHERE id = $1', [attempt.examId]);
+  if (exam.attendanceRequired && !(await isMarkedPresent(attempt.examId, req.user.id))) {
+    throw httpError(403, 'Your teacher has not marked you present for this exam');
+  }
+  if (!isOnline(attempt)) {
+    throw httpError(403, 'Your exam page is not connected. Keep the exam page open and try again.');
+  }
+
   const result = await submitAttempt(attempt.id, 'manual');
   res.json({ message: 'Exam submitted', objectiveScore: result.objectiveScore });
 }
@@ -125,6 +148,7 @@ async function submitExam(req, res) {
 // The browser only reports the type. The server decides the weight
 async function reportViolation(req, res) {
   const attempt = await getRunningAttempt(req.user, req.body.attemptId);
+  await markSeen(attempt.id);
   const result = await recordViolation(attempt, req.body.type);
   res.status(201).json(result);
 }
@@ -133,6 +157,7 @@ async function reportViolation(req, res) {
 async function uploadSnapshot(req, res) {
   const attempt = await getOwnAttempt(req.user, req.params.id);
   if (attempt.status === 'submitted') throw httpError(409, 'This attempt is already submitted');
+  await markSeen(attempt.id);
 
   const { image, violationId } = req.body;
   if (!image || !/^data:image\/(jpeg|png);base64,/.test(image)) throw httpError(400, 'Send a JPEG or PNG image');
