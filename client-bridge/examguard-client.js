@@ -14,7 +14,7 @@
 // While the exam runs, everything the app / extension finds (banned app, AI website, VM ...) is sent
 // to POST /api/violation automatically with the student's token.
 
-const listeners = { violation: [], precheck: [] };
+let listeners = { violation: [], precheck: [] };
 let clientInfo = { client: 'browser', version: null };
 let exam = null; // { attemptId, apiUrl, token }
 
@@ -83,13 +83,20 @@ const ExamGuardClient = {
   },
 
   // Called with { type, detail } for every finding (to show a warning on screen)
+  // Returns a function that removes the listener again
   onViolation(fn) {
     listeners.violation.push(fn);
+    return () => {
+      listeners.violation = listeners.violation.filter((f) => f !== fn);
+    };
   },
 
   // Desktop app only, before the exam: [{ type, detail }] the student should fix (e.g. close ChatGPT)
   onPrecheck(fn) {
     listeners.precheck.push(fn);
+    return () => {
+      listeners.precheck = listeners.precheck.filter((f) => f !== fn);
+    };
   },
 };
 
