@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Res } from '@nestjs/common';
 import { Response } from 'express';
 import { CurrentUser, Roles } from '../common/decorators';
 import { ReportsService } from './reports.service';
@@ -36,6 +36,30 @@ export class ReportsController {
   @Roles('teacher', 'admin')
   overrideRisk(@CurrentUser() user: any, @Param('id') id: string, @Body() body: any) {
     return this.reports.overrideRisk(user, id, body);
+  }
+
+  @Patch('violations/:id')
+  @Roles('teacher', 'admin')
+  reviewViolation(@CurrentUser() user: any, @Param('id') id: string, @Body() body: any) {
+    return this.reports.reviewViolation(user, id, body);
+  }
+
+  @Patch('snapshots/:id')
+  @Roles('teacher', 'admin')
+  flagSnapshot(@CurrentUser() user: any, @Param('id') id: string, @Body() body: any) {
+    return this.reports.flagSnapshot(user, id, body);
+  }
+
+  @Delete('attempts/:id/violations')
+  @Roles('admin')
+  purgeViolations(@CurrentUser() user: any, @Param('id') id: string) {
+    return this.reports.purgeViolations(user, id);
+  }
+
+  @Delete('attempts/:id')
+  @Roles('admin')
+  resetAttempt(@CurrentUser() user: any, @Param('id') id: string) {
+    return this.reports.resetAttempt(user, id);
   }
 
   @Get('results/me')
