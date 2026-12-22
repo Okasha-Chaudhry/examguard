@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AdminModule } from './admin/admin.module';
+import { AnnouncementsModule } from './announcements/announcements.controller';
 import { AssignmentsModule } from './assignments/assignments.module';
 import { AttemptsModule } from './attempts/attempts.module';
 import { AuthModule } from './auth/auth.module';
@@ -31,6 +32,7 @@ import { ReportsModule } from './reports/reports.module';
     AssignmentsModule,
     PlagiarismModule,
     ClientModule,
+    AnnouncementsModule,
   ],
   // AuthGuard runs before every route: login required unless the route has @Public()
   providers: [{ provide: APP_GUARD, useClass: AuthGuard }],
