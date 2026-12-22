@@ -32,8 +32,8 @@ export class AttemptsController {
   }
 
   @Post('attempts/:id/snapshots')
-  uploadSnapshot(@CurrentUser() user: any, @Param('id') id: string, @Body() body: any) {
-    return this.attempts.uploadSnapshot(user, id, body);
+  uploadSnapshot(@CurrentUser() user: any, @Param('id') id: string, @Body() body: any, @Req() req: Request) {
+    return this.attempts.uploadSnapshot(user, id, body, req);
   }
 
   // Same path as the sequence diagram
