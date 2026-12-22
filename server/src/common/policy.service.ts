@@ -1,7 +1,9 @@
 // The security policy set by the admin: violation weights, risk levels, banned apps and websites
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
-import { DEFAULT_BANNED_APPS, DEFAULT_BANNED_SITES, VIOLATION_WEIGHTS } from './constants';
+import {
+  DEFAULT_BANNED_APPS, DEFAULT_BANNED_SITES, DEFAULT_HIGH_RISK_SCORE, DEFAULT_MEDIUM_RISK_SCORE, VIOLATION_WEIGHTS,
+} from './constants';
 
 export function getRiskLevel(score: number, policy: any) {
   if (score >= policy.highRiskScore) return 'high';
@@ -16,9 +18,9 @@ export class PolicyService {
   // Read the security policy, creating it with default values the first time
   async getPolicy() {
     await this.db.query(
-      `INSERT INTO settings (key, violation_weights) VALUES ('global', $1)
+      `INSERT INTO settings (key, violation_weights, medium_risk_score, high_risk_score) VALUES ('global', $1, $2, $3)
        ON CONFLICT (key) DO NOTHING`,
-      [JSON.stringify(VIOLATION_WEIGHTS)],
+      [JSON.stringify(VIOLATION_WEIGHTS), DEFAULT_MEDIUM_RISK_SCORE, DEFAULT_HIGH_RISK_SCORE],
     );
     const policy = await this.db.queryOne("SELECT * FROM settings WHERE key = 'global'");
 

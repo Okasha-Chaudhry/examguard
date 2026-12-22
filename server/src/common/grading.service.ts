@@ -41,7 +41,7 @@ export class GradingService {
   async submitAttempt(attemptId: number, reason: string) {
     // Changes only if it is not submitted yet, so it cannot be submitted twice
     const attempt = await this.db.queryOne(
-      `UPDATE attempts SET status = 'submitted', submit_reason = $1
+      `UPDATE attempts SET status = 'submitted', submit_reason = $1, submitted_at = now()
        WHERE id = $2 AND status IN ('in_progress', 'blocked') RETURNING *`,
       [reason, attemptId],
     );

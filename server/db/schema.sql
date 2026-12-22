@@ -152,8 +152,8 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY DEFAULT 'global',
   violation_weights JSONB NOT NULL, -- e.g. { "tab_switch": 5, "copy_paste": 4 }
-  medium_risk_score DOUBLE PRECISION NOT NULL DEFAULT 10 CHECK (medium_risk_score >= 1),
-  high_risk_score DOUBLE PRECISION NOT NULL DEFAULT 25 CHECK (high_risk_score >= 1),
+  medium_risk_score DOUBLE PRECISION NOT NULL DEFAULT 6 CHECK (medium_risk_score >= 1),
+  high_risk_score DOUBLE PRECISION NOT NULL DEFAULT 15 CHECK (high_risk_score >= 1),
   default_max_violations INTEGER NOT NULL DEFAULT 5 CHECK (default_max_violations >= 1),
   banned_apps JSONB, -- program names the desktop app closes. NULL = the default list
   banned_sites JSONB, -- websites the extension blocks. NULL = the default list
@@ -203,6 +203,17 @@ CREATE TABLE IF NOT EXISTS exam_attendance (
   PRIMARY KEY (exam_id, student_id)
 );
 
+-- News the teacher posts to a course (shown on the student's course page)
+CREATE TABLE IF NOT EXISTS announcements (
+  id SERIAL PRIMARY KEY,
+  course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+  teacher_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ
+);
+
 -- ---------------------------------------------------------------------------
 -- Updates for databases made with an older version of this file.
 -- CREATE TABLE IF NOT EXISTS does not add new columns to a table that exists,
@@ -222,3 +233,23 @@ ALTER TABLE settings ADD COLUMN IF NOT EXISTS banned_apps JSONB;
 ALTER TABLE settings ADD COLUMN IF NOT EXISTS banned_sites JSONB;
 ALTER TABLE settings ADD COLUMN IF NOT EXISTS close_banned_apps BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0;
+
+-- Final version: features from the proposal
+ALTER TABLE courses ADD COLUMN IF NOT EXISTS semester TEXT;
+ALTER TABLE courses ADD COLUMN IF NOT EXISTS archived BOOLEAN NOT NULL DEFAULT FALSE; -- hidden from students
+ALTER TABLE enrollments ADD COLUMN IF NOT EXISTS section TEXT;
+-- Anti-cheating rules of the exam builder
+ALTER TABLE exams ADD COLUMN IF NOT EXISTS shuffle BOOLEAN NOT NULL DEFAULT TRUE; -- shuffle questions and options
+ALTER TABLE exams ADD COLUMN IF NOT EXISTS webcam_required BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE exams ADD COLUMN IF NOT EXISTS fullscreen_required BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE exams ADD COLUMN IF NOT EXISTS block_clipboard BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE exams ADD COLUMN IF NOT EXISTS results_published_at TIMESTAMPTZ;
+ALTER TABLE attempts ADD COLUMN IF NOT EXISTS submitted_at TIMESTAMPTZ;
+ALTER TABLE attempts ADD COLUMN IF NOT EXISTS offline_reported BOOLEAN NOT NULL DEFAULT FALSE; -- long_disconnect already logged
+-- Review of the evidence by the teacher
+ALTER TABLE violations ADD COLUMN IF NOT EXISTS question_no INTEGER; -- question the student was on (1 = first)
+ALTER TABLE violations ADD COLUMN IF NOT EXISTS reviewed BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE violations ADD COLUMN IF NOT EXISTS dismissed BOOLEAN NOT NULL DEFAULT FALSE; -- false flag: weight removed from the risk score
+ALTER TABLE snapshots ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'interval'; -- interval or violation
+ALTER TABLE snapshots ADD COLUMN IF NOT EXISTS flagged BOOLEAN NOT NULL DEFAULT FALSE; -- marked suspicious by the teacher
+ALTER TABLE snapshots ADD COLUMN IF NOT EXISTS storage_id TEXT; -- Cloudinary public id or local file name, used to delete it

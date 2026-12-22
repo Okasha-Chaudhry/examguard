@@ -48,7 +48,7 @@ export class AccessService {
 
   // The student's exam page just contacted the server
   async markSeen(attemptId: number) {
-    await this.db.query('UPDATE attempts SET last_seen_at = now() WHERE id = $1', [attemptId]);
+    await this.db.query('UPDATE attempts SET last_seen_at = now(), offline_reported = FALSE WHERE id = $1', [attemptId]);
   }
 
   // Is this student in this course?
