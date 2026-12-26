@@ -6,6 +6,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { NextFunction, Request, Response } from 'express';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/all-exceptions.filter';
+import { UPLOADS_DIR } from './common/storage.service';
 import { DatabaseService } from './database/database.service';
 
 dotenv.config({ quiet: true }); // read .env
@@ -31,6 +32,9 @@ async function bootstrap() {
     next();
   });
   app.useGlobalFilters(new AllExceptionsFilter());
+  // Webcam snapshots saved on this server when Cloudinary is not set up
+  app.useStaticAssets(UPLOADS_DIR, { prefix: '/uploads/' });
+  app.set('trust proxy', true); // correct https links behind Render / Vercel
 
   // Connect and create the tables before taking requests
   await app.get(DatabaseService).connect();

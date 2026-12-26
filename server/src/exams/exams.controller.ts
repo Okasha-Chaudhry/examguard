@@ -42,6 +42,19 @@ export class ExamsController {
     return this.exams.getMonitor(user, id);
   }
 
+  @Get(':id/results')
+  @Roles('teacher', 'admin')
+  getResults(@CurrentUser() user: any, @Param('id') id: string) {
+    return this.exams.getResults(user, id);
+  }
+
+  @Post(':id/withdraw-results')
+  @Roles('teacher', 'admin')
+  @HttpCode(200)
+  withdrawResults(@CurrentUser() user: any, @Param('id') id: string) {
+    return this.exams.withdrawResults(user, id);
+  }
+
   @Post(':id/publish-results')
   @Roles('teacher', 'admin')
   @HttpCode(200)

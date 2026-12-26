@@ -1,6 +1,5 @@
 // US-05 to US-08: everything a student does during an exam
 import { Injectable } from '@nestjs/common';
-import { v2 as cloudinary } from 'cloudinary';
 import { Request } from 'express';
 import { AccessService, isOnline } from '../common/access.service';
 import { CLIENT_KINDS, VIOLATION_WEIGHTS } from '../common/constants';
@@ -8,7 +7,8 @@ import { EventsGateway } from '../common/events.gateway';
 import { GradingService } from '../common/grading.service';
 import { httpError } from '../common/http-error';
 import { PaperService } from '../common/paper.service';
-import { getRiskLevel, PolicyService } from '../common/policy.service';
+import { StorageService } from '../common/storage.service';
+import { ViolationsService } from '../common/violations.service';
 import { DatabaseService } from '../database/database.service';
 
 // Which program sent this request: 'browser', 'extension' or 'desktop'.
@@ -47,8 +47,9 @@ export class AttemptsService {
     private access: AccessService,
     private papers: PaperService,
     private grading: GradingService,
-    private policies: PolicyService,
     private events: EventsGateway,
+    private violations: ViolationsService,
+    private storage: StorageService,
   ) {}
 
   private async checkClientForAttempt(req: Request, attempt: any) {
@@ -80,15 +81,25 @@ export class AttemptsService {
   // What the student is allowed to see. correctAnswer is NOT included
   private async studentView(attempt: any) {
     const answers = await this.db.query('SELECT question_id, response FROM answers WHERE attempt_id = $1', [attempt.id]);
+    const exam = await this.db.queryOne(
+      `SELECT e.id, e.title, e.max_violations, e.webcam_required, e.fullscreen_required, e.block_clipboard,
+         e.required_client, c.title AS course_title
+       FROM exams e JOIN courses c ON c.id = e.course_id WHERE e.id = $1`,
+      [attempt.examId],
+    );
     return {
+      exam, // title and the anti-cheating rules the exam page must follow
       attemptId: attempt.id,
+      submitReason: attempt.submitReason,
+      violationCount: attempt.violationCount,
+      currentQuestion: attempt.currentQuestion,
       status: attempt.status,
       startedAt: attempt.startedAt,
       endsAt: attempt.endsAt,
       secondsLeft: secondsLeft(attempt),
       blockReason: attempt.status === 'blocked' ? attempt.blockReason : undefined,
       questions: attempt.paper.map((q: any) => ({
-        questionId: q.questionId, type: q.type, text: q.text, options: q.options, marks: q.marks,
+        questionId: q.questionId, type: q.type, text: q.text, options: q.options, marks: q.marks, topic: q.topic,
       })),
       answers,
     };
@@ -195,47 +206,15 @@ export class AttemptsService {
     await this.access.markSeen(attempt.id);
 
     const type = body.type;
-    const knownTypes = Object.keys(VIOLATION_WEIGHTS);
-    if (!knownTypes.includes(type)) throw httpError(400, 'Unknown violation type');
+    // long_disconnect is only logged by the server itself
+    if (!(type in VIOLATION_WEIGHTS) || type === 'long_disconnect') throw httpError(400, 'Unknown violation type');
     let detail = null;
     if (body.detail) detail = String(body.detail).slice(0, 300);
-
-    const policy = await this.policies.getPolicy();
-    const weight = policy.violationWeights[type];
-    const violation = await this.db.queryOne(
-      'INSERT INTO violations (attempt_id, type, weight, detail) VALUES ($1, $2, $3, $4) RETURNING *',
-      [attempt.id, type, weight, detail],
-    );
-
-    // "count = count + 1" adds to the old value inside the database, so two requests at once both count
-    const updated = await this.db.queryOne(
-      `UPDATE attempts SET violation_count = violation_count + 1, risk_score = risk_score + $1
-       WHERE id = $2 RETURNING *`,
-      [weight, attempt.id],
-    );
-
-    const result = {
-      violationId: violation.id,
-      attemptId: attempt.id,
-      type,
-      detail,
-      violationCount: updated.violationCount,
-      riskScore: updated.riskScore,
-      riskLevel: getRiskLevel(updated.riskScore, policy),
-      autoSubmitted: false,
-    };
-    this.events.sendToTeacher(attempt.examId, 'violation', result); // live update for the teacher
-
-    const exam = await this.db.queryOne('SELECT max_violations FROM exams WHERE id = $1', [attempt.examId]);
-    if (updated.violationCount >= exam.maxViolations) {
-      result.autoSubmitted = true;
-      await this.grading.submitAttempt(attempt.id, 'violation_limit');
-    }
-    return result;
+    return this.violations.record(attempt, type, detail);
   }
 
-  // Webcam picture sent as a base64 data URL
-  async uploadSnapshot(user: any, attemptId: string, body: any) {
+  // Webcam picture sent as a base64 data URL. Stored in Cloudinary (or on this server without Cloudinary)
+  async uploadSnapshot(user: any, attemptId: string, body: any, req: Request) {
     const attempt = await this.getOwnAttempt(user, attemptId);
     if (attempt.status === 'submitted') throw httpError(409, 'This attempt is already submitted');
     await this.access.markSeen(attempt.id);
@@ -248,18 +227,13 @@ export class AttemptsService {
       if (!violation) throw httpError(404, 'Violation not found');
     }
 
-    // Cloudinary stores the webcam snapshots
-    cloudinary.config({
-      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-      api_key: process.env.CLOUDINARY_API_KEY,
-      api_secret: process.env.CLOUDINARY_API_SECRET,
-    });
-    const uploaded = await cloudinary.uploader.upload(image, { folder: 'examguard' });
+    const saved = await this.storage.saveImage(image, req);
     const snapshot = await this.db.queryOne(
-      'INSERT INTO snapshots (attempt_id, violation_id, image_url) VALUES ($1, $2, $3) RETURNING *',
-      [attempt.id, violationId || null, uploaded.secure_url],
+      `INSERT INTO snapshots (attempt_id, violation_id, image_url, source, storage_id)
+       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+      [attempt.id, violationId || null, saved.url, violationId ? 'violation' : 'interval', saved.storageId],
     );
-    this.events.sendToTeacher(attempt.examId, 'snapshot', { attemptId: attempt.id, imageUrl: snapshot.imageUrl });
+    this.events.sendToTeacher(attempt.examId, 'snapshot', { attemptId: attempt.id, imageUrl: snapshot.imageUrl, source: snapshot.source });
     return snapshot;
   }
 }

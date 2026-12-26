@@ -1,24 +1,43 @@
 // Points added to the risk score for each kind of violation (default values)
 export const VIOLATION_WEIGHTS: Record<string, number> = {
-  // Reported by the exam page in any browser
-  tab_switch: 5,
-  window_blur: 3,
-  fullscreen_exit: 5,
-  copy_paste: 4,
-  right_click: 1,
-  camera_off: 8,
+  // Reported by the exam page in any browser (weights from the proposal, Table 6)
+  tab_switch: 3, // Page Visibility: high
+  window_blur: 2, // window lost focus: medium
+  fullscreen_exit: 3, // left full screen: high
+  copy_paste: 2, // copy, cut or paste: medium
+  right_click: 1, // context menu: low
+  devtools_shortcut: 2, // F12, Ctrl+Shift+I, Ctrl+U, Ctrl+P: medium
+  camera_off: 3, // webcam stopped or blocked: high
+
+  // Found by the server itself
+  long_disconnect: 1, // the exam page was not connected for more than 60 seconds: low
 
   // Reported by the ExamGuard desktop app
-  blocked_app: 10, // a banned app was open (it is closed by the app)
-  local_llm: 10, // an AI model is running on the student's PC (Ollama, LM Studio ...)
-  vm_detected: 15, // the exam is running inside a virtual machine
-  ai_in_editor: 10, // VS Code with an AI extension or its built-in AI turned on
-  second_screen: 6, // more than one monitor connected
+  blocked_app: 5, // a banned app was open (it is closed by the app)
+  local_llm: 5, // an AI model is running on the student's PC (Ollama, LM Studio ...)
+  vm_detected: 8, // the exam is running inside a virtual machine
+  ai_in_editor: 5, // VS Code with an AI extension or its built-in AI turned on
+  second_screen: 3, // more than one monitor connected
 
   // Reported by the ExamGuard Chrome extension
-  ai_website: 8, // tried to open an AI website (it is blocked)
-  ai_extension: 8, // an AI browser extension is installed (it is turned off during the exam)
+  ai_website: 4, // tried to open an AI website (it is blocked)
+  ai_extension: 4, // an AI browser extension is installed (it is turned off during the exam)
 };
+
+// Risk levels from the proposal: Low 0-5, Medium 6-14, High 15+
+export const DEFAULT_MEDIUM_RISK_SCORE = 6;
+export const DEFAULT_HIGH_RISK_SCORE = 15;
+
+// The exam page reports these itself. The other types come from the desktop app, the extension or the server.
+export const PAGE_VIOLATIONS = [
+  'tab_switch', 'window_blur', 'fullscreen_exit', 'copy_paste', 'right_click', 'devtools_shortcut', 'camera_off',
+];
+
+// Seconds without contact before a "long_disconnect" violation is logged
+export const LONG_DISCONNECT_SEC = 60;
+
+// Webcam snapshots are deleted this many days after the results are published (privacy, proposal 9.1)
+export const SNAPSHOT_RETENTION_DAYS = Number(process.env.SNAPSHOT_RETENTION_DAYS || 30);
 
 // A student counts as "online" if the exam page contacted the server in the last 30 seconds.
 // The page auto-saves every 5 seconds, so a live page is always inside this window.

@@ -58,12 +58,15 @@ export class PaperService {
           questionId: q.id,
           type: q.type,
           text: q.text,
-          options: shuffle(q.options),
+          topic: q.topic,
+          difficulty: q.difficulty,
+          options: exam.shuffle === false ? q.options : shuffle(q.options),
           correctAnswer: q.correctAnswer,
           marks: q.marks,
         });
       }
     }
-    return shuffle(paper);
+    // Shuffle on: every student gets the questions in a different order
+    return exam.shuffle === false ? paper : shuffle(paper);
   }
 }

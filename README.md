@@ -1,9 +1,10 @@
-# ExamGuard: guide for the frontend
+# ExamGuard: Online Exam Proctoring System
 
-ExamGuard is an online exam proctoring system. This repository has the **backend** (NestJS + PostgreSQL), the **desktop exam app** (Electron) and the **Chrome extension**. The **React frontend** is built on top of the API described here.
+ExamGuard is a free, browser-based exam platform that deters cheating, protects every answer and gives teachers real evidence. This repository has the complete application: the **React frontend**, the **backend** (NestJS + PostgreSQL), the **lab lockdown desktop app** (Electron) and the **Chrome extension**.
 
 | Folder | What it is |
 |---|---|
+| `frontend/` | React web app (Vite, Tailwind CSS, React Router, Axios, Chart.js, Socket.io client) for students, teachers and admins |
 | `server/` | Backend API + Socket.IO (NestJS, TypeScript, PostgreSQL on Neon) |
 | `desktop/` | Electron app: locked exam window, closes banned apps, finds local AI / VM / AI in VS Code |
 | `extension/` | Chrome extension: blocks AI websites and AI extensions during the exam |
@@ -29,7 +30,41 @@ Demo accounts (password for all: `Password123`):
 | Teacher | `teacher@examguard.test` |
 | Student | `student@examguard.test` (already in course `CS-301L`, join code `FSWD26`) |
 
-The demo course has a published exam **Demo Quiz** and an assignment **REST APIs**.
+The demo course has a published exam **Demo Quiz**, an assignment **REST APIs**, an announcement, a question bank with 11 questions in 5 topics and three more students (`ahmed@`, `fatima@`, `sara@examguard.test`).
+
+Optional `.env` values: `CLOUDINARY_*` (snapshots go to Cloudinary; without them they are saved in `server/uploads`), `ANTHROPIC_API_KEY` (AI grading of assignments with Claude), `RESEND_API_KEY` + `MAIL_FROM` (exam reminder and result emails), `SNAPSHOT_RETENTION_DAYS` (default 30).
+
+## 1b. Run the frontend
+
+```
+cd frontend
+npm install
+copy .env.example .env      (VITE_SERVER_URL=http://localhost:5000)
+npm run dev                 (app on http://localhost:5173)
+```
+
+`npm run build` makes the production files in `frontend/dist` (deploy to Vercel; the backend goes to Render).
+
+## Scope coverage (proposal → code)
+
+| Proposal module | Where it is |
+|---|---|
+| 1 Authentication and roles | `/login` with role selection, `/register`, JWT, role-protected routes, profile, change password, logout on all devices |
+| 2 Courses and enrollment | Teacher: My Courses (create, edit, semester, archive, delete, join code). Student: join with code. Roster with sections, remove student |
+| 3 Question bank | Question Banks page: banks CRUD, MCQ / true-false / short-answer with topic, difficulty, marks, filters |
+| 4 Exam builder | `/teacher/exams/new`: window, duration, rules per topic / difficulty / type, shuffle, webcam, full-screen, clipboard blocking, max violations, attendance, delivery mode |
+| 5 Randomized papers | Server paper generator: different questions and option order per student (`shuffle`) |
+| 6 Exam-taking screen | `/exam/:id`: full-screen, question navigator, flag-for-review, clear answer, server-driven countdown, webcam status, auto-save indicator |
+| 7 Auto-save and resume | Every 5 seconds; refresh or reconnect gives back the same paper, answers, question and time |
+| 8 Violation detection | Tab switch, window blur, copy/paste, right-click, full-screen exit, DevTools / print shortcuts, webcam off, long disconnect (60 s, server cron) |
+| 9 Auto-submit and grading | Cron every 30 s at `endsAt`, at the violation limit, when the exam closes; MCQ / true-false graded instantly |
+| 10 Webcam snapshots | Every 45 s and on each violation, stored in Cloudinary (or locally), auto-deleted after the retention period |
+| 11 Live teacher dashboard | `/teacher/exams/:id/monitor`: real-time grid over Socket.io, latest snapshot, live event feed, pause / resume / submit |
+| 12 Integrity reports & exports | `/teacher/attempts/:id`: risk score, violation timeline (mark reviewed, dismiss false flag), snapshots (flag suspicious), manual grading, risk override, PDF; Excel per exam; analytics charts |
+| 13 Lab lockdown desktop app | `desktop/` (kiosk, banned apps, local AI, VM, AI in VS Code) + `extension/`, chosen per exam with "Delivery mode" |
+
+CRUD entities: users, courses, enrollments, question banks, questions, exams, attempts, answers, violations, snapshots, results, **announcements**, plus departments, assignments and submissions.
+APIs: Cloudinary, Socket.io, Resend (email), Anthropic Claude (AI assignment grading), and the browser APIs Page Visibility, Fullscreen, Clipboard, MediaDevices and Keyboard events.
 
 ---
 
@@ -119,7 +154,19 @@ Logout ends the session on **all devices**. Show the login page after it.
 | DELETE | `/courses/:id` | teacher, admin | | only works if the course has no exams / banks / assignments (409) |
 | POST | `/courses/join` | student | `{ joinCode }` | `{ message, courseId }` |
 | GET | `/courses/:id/roster` | teacher, admin | | `[{ id, name, email, rollNo, joinedAt }]` |
+| PATCH | `/courses/:id/students/:studentId` | teacher, admin | `{ section }` | `{ studentId, section }` |
 | DELETE | `/courses/:id/students/:studentId` | teacher, admin | | `{ message }` |
+
+Course fields also include `semester` and `archived` (send `{ archived: true }` with PATCH to archive; students stop seeing it).
+
+### Announcements (`/api/announcements`)
+
+| Method | Path | Who | Body / query | Returns |
+|---|---|---|---|---|
+| GET | `/announcements?courseId=1` | all | `courseId` optional (without it: every course you can see) | announcements with `courseCode`, `teacherName` |
+| POST | `/announcements` | teacher, admin | `{ courseId, title, body }` | announcement |
+| PATCH | `/announcements/:id` | teacher, admin | `{ title?, body? }` | announcement |
+| DELETE | `/announcements/:id` | teacher, admin | | `{ message }` |
 
 ### Question banks (`/api/banks`), teacher and admin only
 
@@ -151,7 +198,11 @@ Question body: `{ type, text, topic, difficulty, options, correctAnswer, marks }
 | PATCH | `/exams/:id` | teacher, admin | same fields | after students started, only `attendanceRequired` and `closesAt` can change |
 | DELETE | `/exams/:id` | teacher, admin | | only if nobody started (409) |
 | POST | `/exams/:id/publish` | teacher, admin | | exam (400 if the bank has too few questions) |
-| POST | `/exams/:id/publish-results` | teacher, admin | | 409 until every attempt is submitted and graded |
+| POST | `/exams/:id/publish-results` | teacher, admin | | 409 until every attempt is submitted and graded (also emails students) |
+| POST | `/exams/:id/withdraw-results` | teacher, admin | | students stop seeing the results |
+| GET | `/exams/:id/results` | teacher, admin | | `{ exam, stats, topics, attempts }` for the results page and charts |
+
+Exam rules (all `true` by default): `shuffle`, `webcamRequired`, `fullscreenRequired`, `blockClipboard`. `GET /exams` without `courseId` gives a teacher all their exams (with `courseCode`, `attemptCount`); for a student each exam also has `attemptId` and `attemptStatus`.
 
 Exam body:
 ```json
@@ -245,6 +296,10 @@ Load the monitor once with GET, then keep it up to date with Socket.IO events (s
 | PATCH | `/attempts/:id/grade` | `{ grades: [{ questionId, marks, feedback }] }` | `{ totalScore, gradingComplete }` (short answers only) |
 | PATCH | `/attempts/:id/risk` | `{ level }`: `low`, `medium` or `high` | `{ riskLevel }` |
 | GET | `/exams/:id/plagiarism?threshold=50` | | short answers that look copied, per question |
+| PATCH | `/violations/:id` | `{ reviewed?, dismissed? }` | dismissed = false flag, its weight leaves the risk score |
+| PATCH | `/snapshots/:id` | `{ flagged }` | mark a snapshot as suspicious |
+| DELETE | `/attempts/:id/violations` | admin only | purge all violations of an attempt |
+| DELETE | `/attempts/:id` | admin only | reset an attempt so the student can start again |
 
 **Downloads need the token**, so a plain `<a href>` will not work. Download like this:
 
@@ -395,11 +450,9 @@ The server checks the client by itself: if an exam needs the desktop app and the
 
 ## 8. Checklist
 
-- [ ] Login / register / logout / change password / profile
-- [ ] Protected routes per role (`user.role`), 401 → login page
-- [ ] Student: join course, exam list, exam page (sections 5 + 6), results, assignments
-- [ ] Teacher: courses, roster, banks + questions, exams (with `requiredClient`, `attendanceRequired`, distribution rules), attendance, live monitor, block / resume / force submit, report + PDF, grading, Excel, publish results, assignments + approve, plagiarism
-- [ ] Admin: users, departments, courses, audit logs, security policy with ban lists
-- [ ] `examguard-client.js` connected on the exam page
-
-Questions about the backend: ask Okasha.
+- [x] Login / register / logout / change password / profile
+- [x] Protected routes per role (`user.role`), 401 → login page
+- [x] Student: join course, course feed, exam list, exam page (sections 5 + 6), results with topics and answer review, assignments
+- [x] Teacher: courses, roster + sections, announcements, banks + questions, exam builder, attendance, live monitor, pause / resume / force submit, integrity report + PDF, grading, Excel, analytics, publish / withdraw results, assignments + AI grading + approve, plagiarism
+- [x] Admin: users, departments, courses, exams, audit logs, security policy with ban lists, reset attempts, purge violations
+- [x] `examguard-client.js` connected on the exam page

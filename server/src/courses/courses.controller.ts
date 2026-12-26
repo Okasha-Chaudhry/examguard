@@ -42,6 +42,12 @@ export class CoursesController {
     return this.courses.getRoster(user, id);
   }
 
+  @Patch(':id/students/:studentId')
+  @Roles('teacher', 'admin')
+  setSection(@CurrentUser() user: any, @Param('id') id: string, @Param('studentId') studentId: string, @Body() body: any) {
+    return this.courses.setSection(user, id, studentId, body);
+  }
+
   @Delete(':id/students/:studentId')
   @Roles('teacher', 'admin')
   removeStudent(@CurrentUser() user: any, @Param('id') id: string, @Param('studentId') studentId: string) {
