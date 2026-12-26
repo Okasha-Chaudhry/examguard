@@ -1,0 +1,31 @@
+# Render Blueprint for the ExamGuard backend (NestJS API + Socket.io).
+# Render dashboard -> New -> Blueprint -> pick this repo. Fill the secrets it asks for.
+services:
+  - type: web
+    name: examguard-server
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        value: ExamGuard <onboarding@resend.dev>
+      - key: SNAPSHOT_RETENTION_DAYS
+        value: "30"
