@@ -1,18 +1,21 @@
-# Render Blueprint for the ExamGuard backend (NestJS API + Socket.io).
-# Render dashboard -> New -> Blueprint -> pick this repo. Fill the secrets it asks for.
+# Render Blueprint: ExamGuard backend (Docker) + free PostgreSQL.
+# Render dashboard -> New -> Blueprint -> this repo. Nothing else to fill in;
+# optional keys (Cloudinary, Anthropic, Resend) can be added later under Environment.
 services:
   - type: web
     name: examguard-server
-    runtime: node
+    runtime: docker
     plan: free
     rootDir: server
-    buildCommand: npm ci --include=dev && npm run build
-    startCommand: npm start
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # Create tables + demo accounts (skipped if they exist), then start the API
+    dockerCommand: sh -c "node dist/seed.js && node dist/main.js"
     envVars:
-      - key: NODE_VERSION
-        value: "20"
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: examguard-db
+          property: connectionString
       - key: JWT_SECRET
         generateValue: true
       - key: CLOUDINARY_CLOUD_NAME
@@ -29,3 +32,9 @@ services:
         value: ExamGuard <onboarding@resend.dev>
       - key: SNAPSHOT_RETENTION_DAYS
         value: "30"
+
+databases:
+  - name: examguard-db
+    plan: free
+    databaseName: examguard
+    user: examguard
