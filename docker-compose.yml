@@ -1,6 +1,6 @@
 # Run the whole ExamGuard stack with one command:
 #   docker compose up --build
-#   docker compose exec server node dist/seed.js     (demo accounts, first time only)
+#   (demo accounts are created on first start)
 # Frontend: http://localhost:5173   Backend: http://localhost:5000/api
 services:
   db:

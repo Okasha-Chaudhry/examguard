@@ -10,7 +10,7 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     # Create tables + demo accounts (skipped if they exist), then start the API
-    dockerCommand: sh -c "node dist/seed.js && node dist/main.js"
+    dockerCommand: sh start.sh
     envVars:
       - key: DATABASE_URL
         fromDatabase:
