@@ -12,7 +12,7 @@ ENV NODE_ENV=production PORT=5000
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/db ./db
-COPY package.json ./
+COPY package.json start.sh ./
 RUN mkdir -p uploads
 EXPOSE 5000
-CMD ["node", "dist/main.js"]
+CMD ["sh", "start.sh"]
