@@ -10,9 +10,9 @@ import { DatabaseService } from '../database/database.service';
 
 const EXAM_FIELDS = [
   'title', 'bankId', 'durationMin', 'opensAt', 'closesAt', 'maxViolations', 'distribution', 'attendanceRequired',
-  'requiredClient', 'shuffle', 'webcamRequired', 'fullscreenRequired', 'blockClipboard',
+  'requiredClient', 'shuffle', 'webcamRequired', 'fullscreenRequired', 'blockClipboard', 'logOnly',
 ];
-const RULE_FIELDS = ['shuffle', 'webcamRequired', 'fullscreenRequired', 'blockClipboard'];
+const RULE_FIELDS = ['shuffle', 'webcamRequired', 'fullscreenRequired', 'blockClipboard', 'logOnly'];
 
 @Injectable()
 export class ExamsService {
@@ -71,7 +71,7 @@ export class ExamsService {
 
     let exam: any = {
       courseId: course.id, maxViolations: policy.defaultMaxViolations, attendanceRequired: false, requiredClient: 'browser',
-      shuffle: true, webcamRequired: true, fullscreenRequired: true, blockClipboard: true,
+      shuffle: true, webcamRequired: true, fullscreenRequired: true, blockClipboard: true, logOnly: false,
     };
     for (const field of EXAM_FIELDS) {
       if (body[field] !== undefined) exam[field] = body[field];
@@ -80,11 +80,11 @@ export class ExamsService {
 
     const saved = await this.db.queryOne(
       `INSERT INTO exams (course_id, bank_id, title, duration_min, opens_at, closes_at, max_violations, distribution,
-         attendance_required, required_client, shuffle, webcam_required, fullscreen_required, block_clipboard)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING *`,
+         attendance_required, required_client, shuffle, webcam_required, fullscreen_required, block_clipboard, log_only)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING *`,
       [exam.courseId, exam.bankId, exam.title, exam.durationMin, exam.opensAt, exam.closesAt,
         exam.maxViolations, JSON.stringify(exam.distribution), exam.attendanceRequired, exam.requiredClient,
-        exam.shuffle, exam.webcamRequired, exam.fullscreenRequired, exam.blockClipboard],
+        exam.shuffle, exam.webcamRequired, exam.fullscreenRequired, exam.blockClipboard, exam.logOnly],
     );
     await this.access.addAuditLog(user, `created exam ${saved.title}`);
     return saved;
@@ -111,11 +111,11 @@ export class ExamsService {
     return this.db.queryOne(
       `UPDATE exams SET bank_id = $1, title = $2, duration_min = $3, opens_at = $4, closes_at = $5,
          max_violations = $6, distribution = $7, attendance_required = $8, required_client = $9,
-         shuffle = $10, webcam_required = $11, fullscreen_required = $12, block_clipboard = $13
-       WHERE id = $14 RETURNING *`,
+         shuffle = $10, webcam_required = $11, fullscreen_required = $12, block_clipboard = $13, log_only = $14
+       WHERE id = $15 RETURNING *`,
       [exam.bankId, exam.title, exam.durationMin, exam.opensAt, exam.closesAt,
         exam.maxViolations, JSON.stringify(exam.distribution), exam.attendanceRequired, exam.requiredClient,
-        exam.shuffle, exam.webcamRequired, exam.fullscreenRequired, exam.blockClipboard, exam.id],
+        exam.shuffle, exam.webcamRequired, exam.fullscreenRequired, exam.blockClipboard, exam.logOnly, exam.id],
     );
   }
 
@@ -169,7 +169,7 @@ export class ExamsService {
     return this.db.query(
       `SELECT e.id, e.title, e.course_id, c.title AS course_title, c.code AS course_code, e.duration_min, e.opens_at,
          e.closes_at, e.max_violations, e.attendance_required, e.required_client, e.webcam_required,
-         e.fullscreen_required, e.block_clipboard, e.results_published,
+         e.fullscreen_required, e.block_clipboard, e.log_only, e.results_published,
          a.id AS attempt_id, a.status AS attempt_status
        FROM exams e
        JOIN enrollments en ON en.course_id = e.course_id

@@ -83,7 +83,7 @@ export class AttemptsService {
     const answers = await this.db.query('SELECT question_id, response FROM answers WHERE attempt_id = $1', [attempt.id]);
     const exam = await this.db.queryOne(
       `SELECT e.id, e.title, e.max_violations, e.webcam_required, e.fullscreen_required, e.block_clipboard,
-         e.required_client, c.title AS course_title
+         e.log_only, e.required_client, c.title AS course_title
        FROM exams e JOIN courses c ON c.id = e.course_id WHERE e.id = $1`,
       [attempt.examId],
     );

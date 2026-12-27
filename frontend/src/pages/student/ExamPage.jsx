@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Badge, Button, Modal } from '../../components/ui';
-import api, { errorMessage, SERVER_URL } from '../../lib/api';
+import api, { errorMessage, getToken, SERVER_URL } from '../../lib/api';
 import ExamGuardClient from '../../lib/examguard-client';
 import { CLIENT_LABELS, formatDuration, SUBMIT_REASONS, VIOLATION_LABELS } from '../../lib/format';
 import { connectSocket } from '../../lib/socket';
@@ -278,7 +278,7 @@ export default function ExamPage() {
         return;
       }
       applyPaper(data);
-      ExamGuardClient.startExam({ attemptId: data.attemptId, apiUrl: SERVER_URL, token: localStorage.getItem('token') });
+      ExamGuardClient.startExam({ attemptId: data.attemptId, apiUrl: SERVER_URL, token: getToken() });
       openSocket(data.attemptId);
       if (data.status === 'blocked') {
         setBlockReason(data.blockReason);
@@ -331,21 +331,24 @@ export default function ExamPage() {
       setIsFullscreen(full);
       if (!full && rules.fullscreenRequired) reportViolation('fullscreen_exit', 'Left full-screen mode');
     };
+    // "Lockdown on submit only" (logOnly): the actions below are still logged, but not blocked
+    const block = !rules.logOnly;
+    const verb = block ? 'blocked' : 'logged';
     const onClipboard = (e) => {
-      if (!rules.blockClipboard) return;
-      e.preventDefault();
-      reportViolation('copy_paste', `${e.type} blocked`);
+      if (!rules.blockClipboard && !rules.logOnly) return;
+      if (block) e.preventDefault();
+      reportViolation('copy_paste', `${e.type} ${verb}`);
     };
     const onContextMenu = (e) => {
-      e.preventDefault();
-      reportViolation('right_click', 'Context menu blocked');
+      if (block) e.preventDefault();
+      reportViolation('right_click', `Context menu ${verb}`);
     };
     const onKey = (e) => {
       const key = e.key.toLowerCase();
       const ctrl = e.ctrlKey || e.metaKey;
       const devtools = key === 'f12' || (ctrl && e.shiftKey && ['i', 'j', 'c'].includes(key)) || (ctrl && ['u', 'p', 's'].includes(key));
       if (devtools) {
-        e.preventDefault();
+        if (block) e.preventDefault();
         reportViolation('devtools_shortcut', `${ctrl ? 'Ctrl+' : ''}${e.shiftKey ? 'Shift+' : ''}${e.key.toUpperCase()} pressed`);
       }
     };
@@ -480,8 +483,8 @@ export default function ExamPage() {
                   <li>🔀 Switching tabs or minimising the window</li>
                   <li>🪟 Moving focus to another application</li>
                   {exam.fullscreenRequired && <li>⛶ Leaving full-screen mode</li>}
-                  {exam.blockClipboard && <li>📋 Copy, cut and paste (blocked)</li>}
-                  <li>🖱️ Right-click and DevTools shortcuts (blocked)</li>
+                  {(exam.blockClipboard || exam.logOnly) && <li>📋 Copy, cut and paste ({exam.logOnly ? 'logged' : 'blocked'})</li>}
+                  <li>🖱️ Right-click and DevTools shortcuts ({exam.logOnly ? 'logged' : 'blocked'})</li>
                   {exam.webcamRequired && <li>📹 A webcam photo every 30-60 seconds and on each violation</li>}
                   <li>📡 Long disconnects (more than 60 seconds)</li>
                 </ul>
