@@ -1,7 +1,9 @@
 // US-01: register, login, logout, profile and password
 import { Injectable } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
+import * as crypto from 'crypto';
 import { AccessService } from '../common/access.service';
+import { MailService } from '../common/mail.service';
 import { httpError } from '../common/http-error';
 import { TokenService } from '../common/token.service';
 import { DatabaseService } from '../database/database.service';
@@ -20,7 +22,12 @@ export function cleanEmail(email: any) {
 
 @Injectable()
 export class AuthService {
-  constructor(private db: DatabaseService, private tokens: TokenService, private access: AccessService) {}
+  constructor(
+    private db: DatabaseService,
+    private tokens: TokenService,
+    private access: AccessService,
+    private mail: MailService,
+  ) {}
 
   // Anyone can register, but only as a student
   async register(body: any) {
@@ -83,4 +90,56 @@ export class AuthService {
     await this.access.addAuditLog(updated, 'changed password');
     return { token: this.tokens.createToken(updated), user: publicUser(updated) };
   }
+
+  // Forgot password: email a one-time reset link (valid 30 minutes).
+  // The answer is the same whether the email exists or not, so nobody can test which emails are registered.
+  async forgotPassword(body: any) {
+    if (!body.email) throw httpError(400, 'email is required');
+    const message = 'If an account exists for this email, a reset link has been sent to it.';
+    const user = await this.db.queryOne('SELECT * FROM users WHERE email = $1 AND is_active', [cleanEmail(body.email)]);
+    if (user && this.mail.enabled) {
+      const token = crypto.randomBytes(32).toString('hex');
+      await this.db.query(
+        `INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES ($1, $2, now() + interval '30 minutes')`,
+        [user.id, hashToken(token)],
+      );
+      // The link always points at our own frontend (from the server settings), never at a URL sent by the client
+      const frontend = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/$/, '');
+      this.mail.send(
+        user.email,
+        'Reset your ExamGuard password',
+        [`Hello ${user.name},`, 'Someone asked to reset your ExamGuard password. The link below works once and expires in 30 minutes.',
+          'If it was not you, ignore this email: your password stays the same.'],
+        { url: `${frontend}/reset-password?token=${token}`, label: 'Choose a new password' },
+      );
+      await this.access.addAuditLog(user, 'requested a password reset');
+    }
+    return { message, emailEnabled: this.mail.enabled };
+  }
+
+  // Set a new password with the token from the email. Logs the user out everywhere.
+  async resetPassword(body: any) {
+    const { token, password } = body;
+    if (!token || !password) throw httpError(400, 'token and password are required');
+    if (String(password).length < 8) throw httpError(400, 'Password must be at least 8 characters');
+
+    const reset = await this.db.queryOne(
+      'SELECT * FROM password_resets WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()',
+      [hashToken(String(token))],
+    );
+    if (!reset) throw httpError(400, 'This reset link is invalid or has expired. Ask for a new one.');
+
+    const passwordHash = await bcrypt.hash(String(password), 10);
+    const user = await this.db.queryOne(
+      'UPDATE users SET password_hash = $1, token_version = token_version + 1 WHERE id = $2 RETURNING *',
+      [passwordHash, reset.userId],
+    );
+    await this.db.query('UPDATE password_resets SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [reset.userId]);
+    await this.access.addAuditLog(user, 'reset password with email link');
+    return { message: 'Password changed. You can sign in now.' };
+  }
+}
+
+function hashToken(token: string) {
+  return crypto.createHash('sha256').update(token).digest('hex');
 }

@@ -13,11 +13,12 @@ export class MailService {
   }
 
   // Send one email. Errors are only logged: an email problem must never break an exam action.
-  async send(to: string, subject: string, lines: string[]) {
+  async send(to: string, subject: string, lines: string[], link?: { url: string; label: string }) {
     if (!this.enabled || !to) return false;
     const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#111">
       <h2 style="color:#2563eb">ExamGuard</h2>
       ${lines.map((line) => `<p>${escapeHtml(line)}</p>`).join('')}
+      ${link ? `<p><a href="${escapeHtml(link.url)}" style="background:#2563eb;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">${escapeHtml(link.label)}</a></p>` : ''}
       <p style="color:#666;font-size:12px">This is an automatic message from ExamGuard.</p></div>`;
     try {
       const res = await fetch('https://api.resend.com/emails', {

@@ -19,6 +19,20 @@ export class AuthController {
     return this.auth.login(body);
   }
 
+  @Public()
+  @Post('forgot-password')
+  @HttpCode(200)
+  forgotPassword(@Body() body: any) {
+    return this.auth.forgotPassword(body);
+  }
+
+  @Public()
+  @Post('reset-password')
+  @HttpCode(200)
+  resetPassword(@Body() body: any) {
+    return this.auth.resetPassword(body);
+  }
+
   @Get('me')
   me(@CurrentUser() user: any) {
     return publicUser(user);

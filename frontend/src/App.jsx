@@ -5,6 +5,8 @@ import { homePath, useAuth } from './lib/auth';
 
 import Login from './pages/Login';
 import Register from './pages/Register';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
 import Profile from './pages/Profile';
 
 import StudentDashboard from './pages/student/StudentDashboard';
@@ -51,6 +53,8 @@ export default function App() {
     <Routes>
       <Route path="/login" element={user ? <Navigate to={homePath(user.role)} replace /> : <Login />} />
       <Route path="/register" element={user ? <Navigate to={homePath(user.role)} replace /> : <Register />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
 
       {/* The exam page is full screen, without the sidebar */}
       <Route path="/exam/:examId" element={<RequireRole roles={['student']}><ExamPage /></RequireRole>} />

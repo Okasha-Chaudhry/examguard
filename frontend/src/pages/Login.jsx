@@ -64,6 +64,7 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [remember, setRemember] = useState(true);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -72,7 +73,7 @@ export default function Login() {
     setError('');
     setLoading(true);
     try {
-      const user = await login(email.trim(), password);
+      const user = await login(email.trim(), password, remember);
       navigate(homePath(user.role), { replace: true });
     } catch (err) {
       setError(errorMessage(err));
@@ -125,6 +126,15 @@ export default function Login() {
             </button>
           </div>
         </label>
+        <div className="flex items-center justify-between text-sm">
+          <label className="flex cursor-pointer items-center gap-2 text-slate-600">
+            <input type="checkbox" className="h-4 w-4 rounded accent-blue-600" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+            Remember me
+          </label>
+          <Link to="/forgot-password" className="font-semibold text-blue-600 hover:underline">
+            Forgot password?
+          </Link>
+        </div>
         {error && <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
         <Button type="submit" className="w-full" size="lg" loading={loading}>
           Sign in securely →
@@ -149,7 +159,6 @@ export default function Login() {
         </Link>{' '}
         · Protected by JWT sessions
       </p>
-      <p className="mt-2 text-center text-xs text-slate-400">Forgot your password? Ask your admin to reset it.</p>
     </AuthShell>
   );
 }
