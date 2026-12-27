@@ -1,35 +1,27 @@
-// Logged-in user, kept in localStorage together with the token
+// Logged-in user, kept with the token in localStorage (Remember me) or sessionStorage
 import { createContext, useContext, useState } from 'react';
-import api from './api';
+import api, { clearSession, getStoredUser, storeSession } from './api';
 
 const AuthContext = createContext(null);
 
-function readUser() {
-  try {
-    return JSON.parse(localStorage.getItem('user'));
-  } catch {
-    return null;
-  }
-}
-
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(readUser);
+  const [user, setUser] = useState(getStoredUser);
 
-  function saveSession({ token, user: newUser }) {
-    if (token) localStorage.setItem('token', token);
-    localStorage.setItem('user', JSON.stringify(newUser));
+  // remember: keep the login after the browser closes. Left out = keep the current choice.
+  function saveSession({ token, user: newUser }, remember) {
+    storeSession(token, newUser, remember);
     setUser(newUser);
   }
 
-  async function login(email, password) {
+  async function login(email, password, remember = true) {
     const { data } = await api.post('/auth/login', { email, password });
-    saveSession(data);
+    saveSession(data, remember);
     return data.user;
   }
 
   async function register(body) {
     const { data } = await api.post('/auth/register', body);
-    saveSession(data);
+    saveSession(data, true);
     return data.user;
   }
 
@@ -39,8 +31,7 @@ export function AuthProvider({ children }) {
     } catch {
       // the token may already be invalid; log out locally anyway
     }
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    clearSession();
     setUser(null);
   }
 

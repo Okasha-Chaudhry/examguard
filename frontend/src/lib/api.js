@@ -6,8 +6,40 @@ export const API_URL = `${SERVER_URL}/api`;
 
 const api = axios.create({ baseURL: API_URL });
 
+// Login session. "Remember me" keeps it in localStorage (stays after the browser closes),
+// otherwise sessionStorage (gone when the browser closes).
+function sessionStore() {
+  return localStorage.getItem('token') ? localStorage : sessionStorage;
+}
+export function getToken() {
+  return localStorage.getItem('token') || sessionStorage.getItem('token');
+}
+export function getStoredUser() {
+  try {
+    return JSON.parse(localStorage.getItem('user') || sessionStorage.getItem('user'));
+  } catch {
+    return null;
+  }
+}
+// remember: true / false at login; left out (e.g. a new token after a password change) keeps the current choice
+export function storeSession(token, user, remember) {
+  let store = sessionStore();
+  if (token) {
+    if (remember !== undefined) store = remember ? localStorage : sessionStorage;
+    clearSession();
+    store.setItem('token', token);
+  }
+  store.setItem('user', JSON.stringify(user));
+}
+export function clearSession() {
+  for (const store of [localStorage, sessionStorage]) {
+    store.removeItem('token');
+    store.removeItem('user');
+  }
+}
+
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
+  const token = getToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
@@ -17,8 +49,7 @@ api.interceptors.response.use(
   (res) => res,
   (err) => {
     if (err.response?.status === 401 && !err.config.url.startsWith('/auth/login')) {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
+      clearSession();
       if (window.location.pathname !== '/login') window.location.href = '/login';
     }
     return Promise.reject(err);
