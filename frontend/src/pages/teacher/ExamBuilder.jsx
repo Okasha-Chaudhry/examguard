@@ -25,6 +25,7 @@ const EMPTY = {
   webcamRequired: true,
   fullscreenRequired: true,
   blockClipboard: true,
+  logOnly: false,
   distribution: [{ topic: '', difficulty: '', type: '', count: 5 }],
 };
 
@@ -70,6 +71,7 @@ export default function ExamBuilder() {
           webcamRequired: exam.webcamRequired,
           fullscreenRequired: exam.fullscreenRequired,
           blockClipboard: exam.blockClipboard,
+          logOnly: exam.logOnly,
           distribution: exam.distribution.map((r) => ({ topic: r.topic || '', difficulty: r.difficulty || '', type: r.type || '', count: r.count })),
         });
         setLoaded(true);
@@ -128,6 +130,7 @@ export default function ExamBuilder() {
       webcamRequired: form.webcamRequired,
       fullscreenRequired: form.fullscreenRequired,
       blockClipboard: form.blockClipboard,
+      logOnly: form.logOnly,
       distribution: form.distribution.map((r) => ({
         topic: r.topic || undefined,
         difficulty: r.difficulty || undefined,
@@ -313,6 +316,7 @@ export default function ExamBuilder() {
               <Toggle label="Require webcam" hint="Snapshot every 30-60s and on violations" checked={form.webcamRequired} onChange={set('webcamRequired')} />
               <Toggle label="Force full-screen" hint="Leaving full-screen is logged" checked={form.fullscreenRequired} onChange={set('fullscreenRequired')} />
               <Toggle label="Block copy / paste" hint="Clipboard events blocked and logged" checked={form.blockClipboard} onChange={set('blockClipboard')} />
+              <Toggle label="Lockdown on submit only" hint="Violations logged, not blocked" checked={form.logOnly} onChange={set('logOnly')} />
               <Toggle label="Attendance required" hint="Only students you mark present can start" checked={form.attendanceRequired} onChange={set('attendanceRequired')} />
             </div>
             <div className="mt-3">

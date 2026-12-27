@@ -243,6 +243,18 @@ ALTER TABLE exams ADD COLUMN IF NOT EXISTS shuffle BOOLEAN NOT NULL DEFAULT TRUE
 ALTER TABLE exams ADD COLUMN IF NOT EXISTS webcam_required BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE exams ADD COLUMN IF NOT EXISTS fullscreen_required BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE exams ADD COLUMN IF NOT EXISTS block_clipboard BOOLEAN NOT NULL DEFAULT TRUE;
+-- "Lockdown on submit only": copy/paste, right-click and DevTools keys are logged but not blocked
+ALTER TABLE exams ADD COLUMN IF NOT EXISTS log_only BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Forgot password: one-time reset links (only a hash of the token is stored), valid for 30 minutes
+CREATE TABLE IF NOT EXISTS password_resets (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 ALTER TABLE exams ADD COLUMN IF NOT EXISTS results_published_at TIMESTAMPTZ;
 ALTER TABLE attempts ADD COLUMN IF NOT EXISTS submitted_at TIMESTAMPTZ;
 ALTER TABLE attempts ADD COLUMN IF NOT EXISTS offline_reported BOOLEAN NOT NULL DEFAULT FALSE; -- long_disconnect already logged

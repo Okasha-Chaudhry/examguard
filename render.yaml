@@ -30,6 +30,9 @@ services:
         sync: false
       - key: MAIL_FROM
         value: ExamGuard <onboarding@resend.dev>
+      # Password reset emails link here
+      - key: FRONTEND_URL
+        value: https://examguard-web-qbn4.onrender.com
       - key: SNAPSHOT_RETENTION_DAYS
         value: "30"
 
