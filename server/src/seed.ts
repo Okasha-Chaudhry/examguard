@@ -11,6 +11,7 @@ async function seed() {
 
   if (await db.queryOne("SELECT id FROM users WHERE email = 'admin@examguard.test'")) {
     console.log('Demo data already exists');
+    await addMoreExams(db);
     return db.pool.end();
   }
 
@@ -92,8 +93,64 @@ async function seed() {
     [course.id, teacher.id],
   );
 
+  await addMoreExams(db);
   console.log('Demo data created. Password for all users: Password123');
   await db.pool.end();
+}
+
+// Extra demo exams for CS-301L. Safe to run again: anything that already exists is skipped,
+// so a server that was seeded before also gets them on its next start.
+async function addMoreExams(db: DatabaseService) {
+  const course = await db.queryOne("SELECT id, teacher_id FROM courses WHERE join_code = 'FSWD26'");
+  if (!course) return;
+
+  let bank = await db.queryOne("SELECT id FROM question_banks WHERE course_id = $1 AND name = 'Advanced Web'", [course.id]);
+  if (!bank) {
+    bank = await db.queryOne(
+      "INSERT INTO question_banks (course_id, name, created_by) VALUES ($1, 'Advanced Web', $2) RETURNING *",
+      [course.id, course.teacherId],
+    );
+    const questions = [
+      { type: 'mcq', topic: 'javascript', difficulty: 'easy', text: 'Which keyword declares a variable that cannot be reassigned?', options: ['const', 'let', 'var', 'static'], correctAnswer: 'const', marks: 1 },
+      { type: 'mcq', topic: 'javascript', difficulty: 'medium', text: 'What does Array.prototype.map() return?', options: ['A new array', 'The same array, changed', 'A single value', 'undefined'], correctAnswer: 'A new array', marks: 1 },
+      { type: 'true_false', topic: 'javascript', difficulty: 'easy', text: '=== compares both value and type.', options: ['True', 'False'], correctAnswer: 'True', marks: 1 },
+      { type: 'mcq', topic: 'javascript', difficulty: 'hard', text: 'What does await do inside an async function?', options: ['Pauses the function until the promise settles', 'Blocks the whole browser', 'Creates a new thread', 'Cancels the promise'], correctAnswer: 'Pauses the function until the promise settles', marks: 2 },
+      { type: 'mcq', topic: 'html_css', difficulty: 'easy', text: 'Which CSS property makes a flex container?', options: ['display: flex', 'position: flex', 'float: flex', 'align: flex'], correctAnswer: 'display: flex', marks: 1 },
+      { type: 'true_false', topic: 'html_css', difficulty: 'easy', text: 'The <label> element improves form accessibility.', options: ['True', 'False'], correctAnswer: 'True', marks: 1 },
+      { type: 'mcq', topic: 'html_css', difficulty: 'medium', text: 'Which unit is relative to the root font size?', options: ['rem', 'em', 'px', 'vh'], correctAnswer: 'rem', marks: 1 },
+      { type: 'mcq', topic: 'security', difficulty: 'medium', text: 'Where should a password be stored on the server?', options: ['As a salted hash (e.g. bcrypt)', 'As plain text', 'Base64 encoded', 'In the JWT'], correctAnswer: 'As a salted hash (e.g. bcrypt)', marks: 2 },
+      { type: 'mcq', topic: 'security', difficulty: 'medium', text: 'Which attack injects scripts into pages other users view?', options: ['XSS', 'CSRF', 'SQL injection', 'DDoS'], correctAnswer: 'XSS', marks: 1 },
+      { type: 'true_false', topic: 'security', difficulty: 'easy', text: 'HTTPS encrypts data between the browser and the server.', options: ['True', 'False'], correctAnswer: 'True', marks: 1 },
+      { type: 'mcq', topic: 'git', difficulty: 'easy', text: 'Which command creates a new branch and switches to it?', options: ['git checkout -b name', 'git branch -d name', 'git merge name', 'git push name'], correctAnswer: 'git checkout -b name', marks: 1 },
+      { type: 'short_answer', topic: 'theory', difficulty: 'medium', text: 'What is the difference between authentication and authorization?', options: [], correctAnswer: null, marks: 4 },
+      { type: 'short_answer', topic: 'theory', difficulty: 'hard', text: 'Why should the exam timer be controlled by the server and not the browser?', options: [], correctAnswer: null, marks: 5 },
+    ];
+    for (const q of questions) {
+      await db.query(
+        `INSERT INTO questions (bank_id, type, topic, difficulty, text, options, correct_answer, marks)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [bank.id, q.type, q.topic, q.difficulty, q.text, q.options, q.correctAnswer, q.marks],
+      );
+    }
+  }
+
+  const exams = [
+    { title: 'JavaScript Fundamentals Quiz', duration: 20, opens: "now()", closes: "now() + interval '14 days'", maxViolations: 5,
+      distribution: [{ topic: 'javascript', count: 4 }, { topic: 'html_css', count: 2 }] },
+    { title: 'Web Security Test', duration: 25, opens: "now()", closes: "now() + interval '14 days'", maxViolations: 6,
+      distribution: [{ topic: 'security', count: 3 }, { topic: 'git', count: 1 }, { type: 'short_answer', count: 1 }] },
+    { title: 'Final Exam (Fall 2026)', duration: 60, opens: "now() + interval '3 days'", closes: "now() + interval '4 days'", maxViolations: 8,
+      distribution: [{ topic: 'javascript', count: 3 }, { topic: 'html_css', count: 2 }, { topic: 'security', count: 2 }, { topic: 'git', count: 1 }, { type: 'short_answer', count: 2 }] },
+  ];
+  for (const e of exams) {
+    if (await db.queryOne('SELECT id FROM exams WHERE course_id = $1 AND title = $2', [course.id, e.title])) continue;
+    await db.query(
+      `INSERT INTO exams (course_id, bank_id, title, duration_min, opens_at, closes_at, distribution, is_published, max_violations)
+       VALUES ($1, $2, $3, $4, ${e.opens}, ${e.closes}, $5, TRUE, $6)`,
+      [course.id, bank.id, e.title, e.duration, JSON.stringify(e.distribution), e.maxViolations],
+    );
+    console.log('Added demo exam:', e.title);
+  }
 }
 
 seed().catch((err) => {
