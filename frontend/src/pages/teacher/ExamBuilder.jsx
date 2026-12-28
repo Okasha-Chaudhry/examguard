@@ -329,9 +329,23 @@ export default function ExamBuilder() {
                   ))}
                 </select>
               </Field>
-              <p className="mt-1 text-xs text-slate-500">
-                Web mode needs nothing installed. Lab lockdown mode needs the ExamGuard Secure desktop app (kiosk, blocks other apps).
-              </p>
+              <div className="mt-2 space-y-1.5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+                <p>
+                  <b className="text-slate-800">Web:</b> nothing to install. Tab switches and other apps are only <i>logged</i>; a web page cannot block other apps or websites.
+                </p>
+                <p>
+                  <b className="text-slate-800">Chrome extension:</b> blocks the banned AI websites and turns off AI extensions during the exam.
+                </p>
+                <p>
+                  <b className="text-slate-800">Lab lockdown app:</b> kiosk window that closes banned apps (ChatGPT, Discord, AnyDesk ...) and finds local AI, VMs and second screens.
+                </p>
+              </div>
+              {form.requiredClient === 'browser' && (
+                <p className="mt-2 flex items-start gap-1.5 text-xs font-medium text-amber-700">
+                  <Icon name="alert" className="mt-0.5 h-3.5 w-3.5" />
+                  Banned apps and websites (Security policy) are enforced only in the extension or lab lockdown mode.
+                </p>
+              )}
             </div>
           </Card>
 
