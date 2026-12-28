@@ -1,7 +1,7 @@
 // Exam builder (proposal 6.5): window, questions per topic / difficulty, anti-cheating rules
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Button, Card, ErrorBox, Field, PageHeader, Spinner, Toggle, useToast } from '../../components/ui';
+import { Button, Card, ErrorBox, Field, PageHeader, Spinner, Toggle, useToast, Icon } from '../../components/ui';
 import api, { errorMessage } from '../../lib/api';
 import { CLIENT_LABELS, toLocalInput } from '../../lib/format';
 import { CourseSelect, useCourseChoice } from './shared';
@@ -182,7 +182,7 @@ export default function ExamBuilder() {
             </Button>
             {!published && (
               <Button onClick={() => save(true)} loading={saving === 'publish'}>
-                Schedule exam 🕐
+                <Icon name="calendar" className="h-4 w-4" /> Schedule exam
               </Button>
             )}
           </>
@@ -201,7 +201,7 @@ export default function ExamBuilder() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">
-          <Card title="📝 Exam details">
+          <Card title="Exam details">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Course">
                 <CourseSelect courses={courses.filter((c) => !c.archived)} value={courseId} onChange={setCourseId} className="w-full" />
@@ -236,7 +236,7 @@ export default function ExamBuilder() {
             </div>
           </Card>
 
-          <Card title="🎲 Question selection" actions={<span className="text-xs text-slate-500">from bank · {questions.length} questions</span>}>
+          <Card title="Question selection" actions={<span className="text-xs text-slate-500">from bank · {questions.length} questions</span>}>
             {topicSummary.length > 0 && (
               <div className="mb-4 overflow-x-auto">
                 <table className="w-full text-sm">
@@ -310,7 +310,7 @@ export default function ExamBuilder() {
         </div>
 
         <div className="space-y-6">
-          <Card title="🛡️ Anti-cheating rules">
+          <Card title="Anti-cheating rules">
             <div className="divide-y divide-slate-100">
               <Toggle label="Shuffle questions & options" hint="Unique paper order per student" checked={form.shuffle} onChange={set('shuffle')} />
               <Toggle label="Require webcam" hint="Snapshot every 30-60s and on violations" checked={form.webcamRequired} onChange={set('webcamRequired')} />
@@ -335,7 +335,7 @@ export default function ExamBuilder() {
             </div>
           </Card>
 
-          <Card title="📋 Summary" className="bg-blue-50/40">
+          <Card title="Summary" className="bg-indigo-50/40">
             <dl className="space-y-2 text-sm">
               <Row label="Questions" value={totalQuestions} />
               <Row label="Max violations" value={form.maxViolations} />
@@ -344,7 +344,7 @@ export default function ExamBuilder() {
               <Row label="Approx. total marks" value={Math.round(totalQuestions * avgMarks)} />
             </dl>
             <div className="mt-4 rounded-lg bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
-              ✓ Each student gets a randomized paper, so leaked screenshots help no one.
+              <Icon name="checkCircle" className="mr-1 inline h-4 w-4 text-emerald-600" /> Each student gets a randomized paper, so leaked screenshots help no one.
             </div>
           </Card>
         </div>

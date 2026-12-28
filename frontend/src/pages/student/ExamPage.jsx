@@ -2,7 +2,7 @@
 // the timer, the paper, the marks and the violation weights all come from the server.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Badge, Button, Modal } from '../../components/ui';
+import { Badge, Button, Modal, Icon } from '../../components/ui';
 import api, { errorMessage, getToken, SERVER_URL } from '../../lib/api';
 import ExamGuardClient from '../../lib/examguard-client';
 import { CLIENT_LABELS, formatDuration, SUBMIT_REASONS, VIOLATION_LABELS } from '../../lib/format';
@@ -435,7 +435,7 @@ export default function ExamPage() {
   if (phase === 'error') {
     return (
       <CenterScreen>
-        <div className="text-5xl">⚠️</div>
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-red-100 text-red-600"><Icon name="alert" className="h-7 w-7" /></div>
         <h1 className="mt-3 text-xl font-bold">Cannot open this exam</h1>
         <p className="mt-2 text-slate-600">{error}</p>
         <Link to="/student/exams" className="mt-6 inline-block">
@@ -448,7 +448,7 @@ export default function ExamPage() {
   if (phase === 'finished') {
     return (
       <CenterScreen>
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-3xl">✓</div>
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600"><Icon name="check" className="h-8 w-8" /></div>
         <h1 className="mt-4 text-2xl font-bold">{finishReason === 'reset' ? 'Attempt reset' : 'Exam submitted'}</h1>
         <p className="mt-2 text-slate-600">{FINISH_TEXT[finishReason] || FINISH_TEXT.manual}</p>
         <p className="mt-2 text-sm text-slate-500">Objective questions are graded automatically. You will see your result when your teacher publishes it.</p>
@@ -472,23 +472,23 @@ export default function ExamPage() {
               <h1 className="mt-1 text-2xl font-bold">{exam.title}</h1>
               <div className="mt-2 flex flex-wrap gap-2 text-xs">
                 <span className="rounded-full bg-white/10 px-2.5 py-1">⏱ {exam.durationMin} minutes</span>
-                <span className="rounded-full bg-white/10 px-2.5 py-1">🚫 Max {exam.maxViolations} violations</span>
-                <span className="rounded-full bg-white/10 px-2.5 py-1">💻 {CLIENT_LABELS[exam.requiredClient]}</span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1"><Icon name="ban" className="h-3.5 w-3.5" /> Max {exam.maxViolations} violations</span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1"><Icon name="monitor" className="h-3.5 w-3.5" /> {CLIENT_LABELS[exam.requiredClient]}</span>
               </div>
             </div>
             <div className="grid gap-6 p-6 md:grid-cols-2">
               <div>
                 <h2 className="font-semibold">What is monitored</h2>
                 <ul className="mt-3 space-y-2 text-sm text-slate-600">
-                  <li>🔀 Switching tabs or minimising the window</li>
-                  <li>🪟 Moving focus to another application</li>
-                  {exam.fullscreenRequired && <li>⛶ Leaving full-screen mode</li>}
-                  {(exam.blockClipboard || exam.logOnly) && <li>📋 Copy, cut and paste ({exam.logOnly ? 'logged' : 'blocked'})</li>}
-                  <li>🖱️ Right-click and DevTools shortcuts ({exam.logOnly ? 'logged' : 'blocked'})</li>
-                  {exam.webcamRequired && <li>📹 A webcam photo every 30-60 seconds and on each violation</li>}
-                  <li>📡 Long disconnects (more than 60 seconds)</li>
+                  <li className="flex items-center gap-2"><Icon name="shuffle" className="h-4 w-4 text-slate-400" />Switching tabs or minimising the window</li>
+                  <li className="flex items-center gap-2"><Icon name="window" className="h-4 w-4 text-slate-400" />Moving focus to another application</li>
+                  {exam.fullscreenRequired && <li className="flex items-center gap-2"><Icon name="maximize" className="h-4 w-4 text-slate-400" />Leaving full-screen mode</li>}
+                  {(exam.blockClipboard || exam.logOnly) && <li className="flex items-center gap-2"><Icon name="clipboard" className="h-4 w-4 text-slate-400" />Copy, cut and paste ({exam.logOnly ? 'logged' : 'blocked'})</li>}
+                  <li className="flex items-center gap-2"><Icon name="pointer" className="h-4 w-4 text-slate-400" />Right-click and DevTools shortcuts ({exam.logOnly ? 'logged' : 'blocked'})</li>
+                  {exam.webcamRequired && <li className="flex items-center gap-2"><Icon name="video" className="h-4 w-4 text-slate-400" />A webcam photo every 30-60 seconds and on each violation</li>}
+                  <li className="flex items-center gap-2"><Icon name="signal" className="h-4 w-4 text-slate-400" />Long disconnects (more than 60 seconds)</li>
                 </ul>
-                <p className="mt-4 rounded-lg bg-blue-50 p-3 text-xs text-blue-800">
+                <p className="mt-4 rounded-lg bg-indigo-50 p-3 text-xs text-indigo-800">
                   Violations do not stop your exam: they are logged for your teacher to review. Only reaching the limit of {exam.maxViolations}{' '}
                   submits the exam automatically. Your answers are saved every 5 seconds, so a refresh or power cut does not lose them.
                   Snapshots are seen only by your teacher and admin and are deleted after the retention period.
@@ -501,7 +501,7 @@ export default function ExamPage() {
                     <video ref={videoRef} autoPlay muted playsInline className="aspect-video w-full -scale-x-100 object-cover" />
                   ) : (
                     <div className="flex aspect-video items-center justify-center text-sm text-slate-400">
-                      {camera === 'denied' ? '🚫 Camera blocked: allow it in the browser settings' : '📷 Camera not started'}
+                      {camera === 'denied' ? 'Camera blocked: allow it in the browser settings' : 'Camera not started'}
                     </div>
                   )}
                 </div>
@@ -575,10 +575,10 @@ export default function ExamPage() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-          {exam.fullscreenRequired && <span className="rounded-full bg-blue-500/20 px-2.5 py-1 text-blue-200">⛶ Full-screen</span>}
+          {exam.fullscreenRequired && <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/20 px-2.5 py-1 text-indigo-200"><Icon name="maximize" className="h-3.5 w-3.5" />Full-screen</span>}
           {camera === 'on' && <span className="rounded-full bg-red-500/20 px-2.5 py-1 text-red-200">● Webcam recording</span>}
           <span className={`rounded-full px-2.5 py-1 ${saveError ? 'bg-amber-500/20 text-amber-200' : 'bg-emerald-500/20 text-emerald-200'}`}>
-            {saveError ? '⚠ Not saved' : '● Auto-saving'}
+            {saveError ? 'Not saved' : 'Auto-saving'}
           </span>
           <span className="rounded-full bg-white/10 px-2.5 py-1">
             Violations {violationCount}/{exam.maxViolations}
@@ -592,7 +592,7 @@ export default function ExamPage() {
 
       {warning && (
         <div className="bg-red-600 px-6 py-2.5 text-sm font-medium text-white">
-          ⚠️ {VIOLATION_LABELS[warning.type] || warning.type} detected and reported to your teacher
+          <Icon name="alert" className="h-4 w-4" /> {VIOLATION_LABELS[warning.type] || warning.type} detected and reported to your teacher
           {warning.count ? ` · ${warning.count} of ${exam.maxViolations} allowed` : ''}
           {warning.detail ? ` · ${warning.detail}` : ''}
         </div>
@@ -603,14 +603,14 @@ export default function ExamPage() {
         {/* Question */}
         <section className="card p-6">
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-            <span className="text-blue-700">
+            <span className="text-indigo-700">
               Question {current + 1} of {questions.length}
             </span>
             {question.topic && <Badge color="blue">{question.topic}</Badge>}
             <Badge color="amber">
               {question.marks} mark{question.marks === 1 ? '' : 's'}
             </Badge>
-            {flags[question.questionId] && <Badge color="amber">⚑ Flagged</Badge>}
+            {flags[question.questionId] && <Badge color="amber"><Icon name="flag" className="h-3 w-3" /> Flagged</Badge>}
           </div>
           <h2 className="mt-3 whitespace-pre-line text-xl font-bold leading-snug text-slate-900">{question.text}</h2>
 
@@ -630,17 +630,17 @@ export default function ExamPage() {
                     key={option}
                     onClick={() => setAnswer(question.questionId, option)}
                     className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3.5 text-left transition ${
-                      chosen ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-100' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                      chosen ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-100' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
                     }`}
                   >
                     <span
                       className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-xs font-bold ${
-                        chosen ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'
+                        chosen ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'
                       }`}
                     >
                       {LETTERS[i]}
                     </span>
-                    <span className={chosen ? 'font-semibold text-blue-800' : ''}>{option}</span>
+                    <span className={chosen ? 'font-semibold text-indigo-800' : ''}>{option}</span>
                   </button>
                 );
               })
@@ -652,7 +652,7 @@ export default function ExamPage() {
               ← Previous
             </Button>
             <Button variant="warning" onClick={() => toggleFlag(question.questionId)}>
-              ⚑ {flags[question.questionId] ? 'Unflag' : 'Flag for review'}
+              <Icon name="flag" className="h-3.5 w-3.5" /> {flags[question.questionId] ? 'Unflag' : 'Flag for review'}
             </Button>
             {answers[question.questionId] && (
               <Button variant="ghost" onClick={() => clearAnswer(question.questionId)}>
@@ -667,7 +667,7 @@ export default function ExamPage() {
               </Button>
             )}
             <span className="ml-auto text-xs font-semibold text-emerald-700">
-              {savedAgo !== null && !saveError ? `💾 Saved ${savedAgo}s ago` : ''}
+              {savedAgo !== null && !saveError ? `Saved ${savedAgo}s ago` : ''}
             </span>
           </div>
         </section>
@@ -688,9 +688,9 @@ export default function ExamPage() {
                       flagged
                         ? 'border-2 border-amber-400 bg-amber-50 text-amber-700'
                         : answered
-                          ? 'bg-blue-600 text-white'
+                          ? 'bg-indigo-600 text-white'
                           : 'border border-slate-300 bg-white text-slate-600'
-                    } ${i === current ? 'ring-2 ring-blue-300 ring-offset-1' : ''}`}
+                    } ${i === current ? 'ring-2 ring-indigo-300 ring-offset-1' : ''}`}
                   >
                     {i + 1}
                   </button>
@@ -698,9 +698,9 @@ export default function ExamPage() {
               })}
             </div>
             <div className="mt-3 space-y-1 text-xs text-slate-500">
-              <div>🟦 Answered ({answeredCount})</div>
-              <div>🟨 Flagged ({flaggedCount})</div>
-              <div>⬜ Not answered ({questions.length - answeredCount})</div>
+              <div className="flex items-center gap-2"><span className="h-3 w-3 rounded bg-indigo-600" />Answered ({answeredCount})</div>
+              <div className="flex items-center gap-2"><span className="h-3 w-3 rounded bg-amber-400" />Flagged ({flaggedCount})</div>
+              <div className="flex items-center gap-2"><span className="h-3 w-3 rounded border border-slate-300 bg-white" />Not answered ({questions.length - answeredCount})</div>
             </div>
           </div>
 
@@ -723,7 +723,7 @@ export default function ExamPage() {
               </span>
             </div>
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200">
-              <div className="h-full rounded-full bg-gradient-to-r from-blue-600 to-indigo-500" style={{ width: `${(answeredCount / questions.length) * 100}%` }} />
+              <div className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-indigo-500" style={{ width: `${(answeredCount / questions.length) * 100}%` }} />
             </div>
             <Button className="mt-4 w-full" onClick={() => setConfirmOpen(true)}>
               Submit exam
@@ -745,7 +745,7 @@ export default function ExamPage() {
       {/* Left full screen */}
       {phase === 'running' && exam.fullscreenRequired && !isFullscreen && (
         <Overlay>
-          <div className="text-5xl">⛶</div>
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-500/15 text-indigo-300"><Icon name="maximize" className="h-7 w-7" /></div>
           <h2 className="mt-3 text-xl font-bold">Return to full-screen</h2>
           <p className="mt-2 text-slate-600">Leaving full-screen was logged. Go back to continue your exam.</p>
           <Button className="mt-5" onClick={() => document.documentElement.requestFullscreen().catch(() => {})}>
@@ -799,7 +799,7 @@ function Overlay({ children }) {
 function CheckRow({ ok, text }) {
   return (
     <li className={`flex items-center gap-2 ${ok ? 'text-emerald-700' : 'text-red-600'}`}>
-      <span>{ok ? '✅' : '❌'}</span>
+      <Icon name={ok ? 'checkCircle' : 'xCircle'} className={`h-4 w-4 ${ok ? 'text-emerald-500' : 'text-red-500'}`} />
       {text}
     </li>
   );

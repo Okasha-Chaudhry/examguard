@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Badge, Button, Card, Empty, ErrorBox, PageHeader, Spinner, Tabs } from '../../components/ui';
+import { Badge, Button, Card, Empty, ErrorBox, PageHeader, Spinner, Tabs, Icon } from '../../components/ui';
 import api from '../../lib/api';
 import { CLIENT_LABELS, formatDate } from '../../lib/format';
 import { useLoad } from '../../lib/useLoad';
@@ -34,7 +34,7 @@ export default function StudentExams() {
       />
       {list.length === 0 ? (
         <Card>
-          <Empty icon="📝" title="Nothing here" text="Exams appear here when your teacher publishes them." />
+          <Empty icon="exam" title="Nothing here" text="Exams appear here when your teacher publishes them." />
         </Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
@@ -72,9 +72,9 @@ export default function StudentExams() {
                   </div>
                 </dl>
                 <div className="mt-3 flex flex-wrap gap-1.5">
-                  {exam.webcamRequired && <Badge color="red">📹 Webcam</Badge>}
-                  {exam.fullscreenRequired && <Badge color="blue">⛶ Full-screen</Badge>}
-                  {exam.blockClipboard && <Badge color="amber">📋 No copy/paste</Badge>}
+                  {exam.webcamRequired && <Badge color="red"><Icon name="video" className="h-3 w-3" /> Webcam</Badge>}
+                  {exam.fullscreenRequired && <Badge color="blue"><Icon name="maximize" className="h-3 w-3" /> Full-screen</Badge>}
+                  {exam.blockClipboard && <Badge color="amber"><Icon name="clipboard" className="h-3 w-3" /> No copy/paste</Badge>}
                   <Badge>Max {exam.maxViolations} violations</Badge>
                   {exam.attendanceRequired && <Badge color="purple">Attendance needed</Badge>}
                 </div>
@@ -86,7 +86,7 @@ export default function StudentExams() {
                 {status.key === 'submitted' && (
                   <p className="mt-4 text-sm text-slate-500">
                     {exam.resultsPublished ? (
-                      <Link to="/student/results" className="font-semibold text-blue-600">
+                      <Link to="/student/results" className="font-semibold text-indigo-600">
                         Result published, view it →
                       </Link>
                     ) : (

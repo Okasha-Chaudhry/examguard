@@ -65,7 +65,7 @@ export default function Departments() {
       </Card>
       <Card bodyClass="p-0">
         {data.length === 0 ? (
-          <Empty icon="🏛️" title="No departments yet" />
+          <Empty icon="building" title="No departments yet" />
         ) : (
           <table className="w-full">
             <thead>

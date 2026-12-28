@@ -28,18 +28,18 @@ export default function StudentDashboard() {
 
   return (
     <div>
-      <PageHeader title={`Hello, ${user.name.split(' ')[0]} 👋`} subtitle="Here is what is happening in your courses" />
+      <PageHeader title={`Welcome back, ${user.name.split(' ')[0]}`} subtitle="Here is what is happening in your courses" />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat icon="📚" label="Courses" value={data.courses.length} />
-        <Stat icon="📝" label="Open & upcoming exams" value={active.length} />
-        <Stat icon="📊" label="Published results" value={data.results.length} />
-        <Stat icon="🎯" label="Average score" value={avg === null ? '-' : `${avg}%`} />
+        <Stat icon="book" label="Courses" value={data.courses.length} />
+        <Stat icon="exam" tone="violet" label="Open & upcoming exams" value={active.length} />
+        <Stat icon="chart" tone="sky" label="Published results" value={data.results.length} />
+        <Stat icon="target" tone="violet" label="Average score" value={avg === null ? '-' : `${avg}%`} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card title="Your exams" className="lg:col-span-2" actions={<Link to="/student/exams" className="text-sm font-semibold text-blue-600">View all →</Link>} bodyClass="p-0">
+        <Card title="Your exams" className="lg:col-span-2" actions={<Link to="/student/exams" className="text-sm font-semibold text-indigo-600">View all →</Link>} bodyClass="p-0">
           {active.length === 0 ? (
-            <Empty icon="🎉" title="No open exams" text="When your teacher publishes an exam it shows up here." />
+            <Empty icon="checkCircle" title="No open exams" text="When your teacher publishes an exam it shows up here." />
           ) : (
             <ul className="divide-y divide-slate-100">
               {active.map((exam) => {
@@ -69,9 +69,9 @@ export default function StudentDashboard() {
           )}
         </Card>
 
-        <Card title="📣 Announcements" bodyClass="p-0">
+        <Card title="Announcements" bodyClass="p-0">
           {data.announcements.length === 0 ? (
-            <Empty icon="📭" title="No announcements yet" />
+            <Empty icon="inbox" title="No announcements yet" />
           ) : (
             <ul className="max-h-96 divide-y divide-slate-100 overflow-y-auto">
               {data.announcements.slice(0, 8).map((a) => (
@@ -90,7 +90,7 @@ export default function StudentDashboard() {
 
       {data.courses.length === 0 && (
         <Card className="mt-6">
-          <Empty icon="🔑" title="You have not joined a course yet" text="Ask your teacher for the 6-character course code.">
+          <Empty icon="key" title="You have not joined a course yet" text="Ask your teacher for the 6-character course code.">
             <Link to="/student/courses">
               <Button>Join a course</Button>
             </Link>

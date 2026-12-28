@@ -10,7 +10,7 @@ export default function AllExams() {
   return (
     <div>
       <PageHeader title="All exams" subtitle="Open any exam's monitor, results or integrity reports (admin can reset attempts and purge violations)" />
-      <Card bodyClass="p-0">{data.length === 0 ? <Empty icon="📝" title="No exams yet" /> : <ExamTable exams={data} reload={reload} />}</Card>
+      <Card bodyClass="p-0">{data.length === 0 ? <Empty icon="exam" title="No exams yet" /> : <ExamTable exams={data} reload={reload} />}</Card>
     </div>
   );
 }

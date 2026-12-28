@@ -16,7 +16,7 @@ export default function AuditLogs() {
       <PageHeader title="Audit logs" subtitle="The last 100 important actions" />
       <Card bodyClass="p-0" title={<input className="input w-72 py-1.5" placeholder="Search..." value={search} onChange={(e) => setSearch(e.target.value)} />}>
         {logs.length === 0 ? (
-          <Empty icon="📜" title="No log entries" />
+          <Empty icon="list" title="No log entries" />
         ) : (
           <table className="w-full">
             <thead>

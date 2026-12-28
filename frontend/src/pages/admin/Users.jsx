@@ -92,7 +92,7 @@ export default function Users() {
         }
       >
         {users.length === 0 ? (
-          <Empty icon="👥" title="No users found" />
+          <Empty icon="users" title="No users found" />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full">

@@ -1,16 +1,16 @@
 // Integrity report (proposal 6.4): risk score, violation timeline, snapshots, manual grading, exports
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Avatar, Badge, Button, Card, Empty, ErrorBox, Modal, Spinner, useConfirm, useToast } from '../../components/ui';
+import { Avatar, Badge, Button, Card, Empty, ErrorBox, Modal, Spinner, useConfirm, useToast, Icon } from '../../components/ui';
 import api, { download, errorMessage } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { formatDate, formatDuration, formatTime, SUBMIT_REASONS, VIOLATION_LABELS } from '../../lib/format';
 import { useLoad } from '../../lib/useLoad';
 
 const VIOLATION_ICONS = {
-  tab_switch: '🔀', window_blur: '🪟', fullscreen_exit: '⛶', copy_paste: '📋', right_click: '🖱️', devtools_shortcut: '⌨️',
-  camera_off: '📷', long_disconnect: '📡', blocked_app: '🚫', local_llm: '🤖', vm_detected: '💻', ai_in_editor: '🧩',
-  second_screen: '🖥️', ai_website: '🌐', ai_extension: '🧩',
+  tab_switch: 'shuffle', window_blur: 'window', fullscreen_exit: 'maximize', copy_paste: 'clipboard', right_click: 'pointer', devtools_shortcut: 'keyboard',
+  camera_off: 'camera', long_disconnect: 'signal', blocked_app: 'ban', local_llm: 'bot', vm_detected: 'cpu', ai_in_editor: 'puzzle',
+  second_screen: 'monitor', ai_website: 'globe', ai_extension: 'puzzle',
 };
 const RISK_STYLE = {
   low: 'from-emerald-500 to-emerald-700',
@@ -138,10 +138,10 @@ export default function IntegrityReport() {
         </Link>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => download(`/exams/${exam.id}/excel`, 'results.xlsx').catch((e) => toast(errorMessage(e), 'error'))}>
-            📊 Export Excel
+            <Icon name="sheet" className="h-4 w-4" /> Export Excel
           </Button>
           <Button variant="secondary" onClick={() => download(`/attempts/${attemptId}/pdf`, `integrity-report-${student.rollNo || attemptId}.pdf`).catch((e) => toast(errorMessage(e), 'error'))}>
-            📄 Export PDF
+            <Icon name="download" className="h-4 w-4" /> Export PDF
           </Button>
           {user.role === 'admin' && (
             <>
@@ -190,7 +190,7 @@ export default function IntegrityReport() {
         <div className={`rounded-xl bg-gradient-to-br p-5 text-white shadow-sm ${RISK_STYLE[riskLevel]}`}>
           <div className="text-xs font-bold uppercase tracking-wider opacity-80">Risk score</div>
           <div className="text-5xl font-extrabold">{Math.round(attempt.riskScore * 10) / 10}</div>
-          <div className="mt-1 inline-block rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-bold capitalize">⚠ {riskLevel} risk</div>
+          <div className="mt-1 inline-block rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-bold capitalize">{riskLevel} risk</div>
           <p className="mt-2 text-xs opacity-90">Weighted sum of violations. Flagged for manual review; marks are not changed automatically.</p>
           <select className="mt-3 w-full rounded-lg border-0 bg-white/20 px-2 py-1.5 text-sm text-white" value={riskLevel} onChange={(e) => overrideRisk(e.target.value)}>
             <option className="text-slate-900" value="low">Set level: Low</option>
@@ -201,15 +201,15 @@ export default function IntegrityReport() {
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Card title="🕒 Violation timeline" actions={<Badge color="red">{violations.length} events</Badge>} bodyClass="p-0">
+        <Card title="Violation timeline" actions={<Badge color="red">{violations.length} events</Badge>} bodyClass="p-0">
           {violations.length === 0 ? (
-            <Empty icon="✅" title="No violations" text="This attempt was clean." />
+            <Empty icon="checkCircle" title="No violations" text="This attempt was clean." />
           ) : (
             <ul className="max-h-[520px] divide-y divide-slate-100 overflow-y-auto">
               {violations.map((v) => (
                 <li key={v.id} className={`flex items-start gap-3 px-5 py-3 ${v.dismissed ? 'opacity-50' : ''}`}>
                   <span className="w-16 shrink-0 font-mono text-xs text-slate-500">{formatTime(v.occurredAt)}</span>
-                  <span className="text-lg">{VIOLATION_ICONS[v.type] || '⚠️'}</span>
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-50 text-red-600"><Icon name={VIOLATION_ICONS[v.type] || 'alert'} className="h-4 w-4" /></span>
                   <div className="min-w-0 flex-1">
                     <div className={`text-sm font-semibold ${v.dismissed ? 'line-through' : ''}`}>{VIOLATION_LABELS[v.type] || v.type}</div>
                     <div className="text-xs text-slate-500">
@@ -218,11 +218,11 @@ export default function IntegrityReport() {
                     </div>
                     <div className="mt-1 flex gap-1">
                       {!v.reviewed && (
-                        <button className="text-xs font-semibold text-blue-600 hover:underline" onClick={() => reviewViolation(v, { reviewed: true })}>
+                        <button className="text-xs font-semibold text-indigo-600 hover:underline" onClick={() => reviewViolation(v, { reviewed: true })}>
                           Mark reviewed
                         </button>
                       )}
-                      {v.reviewed && !v.dismissed && <span className="text-xs text-emerald-600">✓ Reviewed</span>}
+                      {v.reviewed && !v.dismissed && <span className="text-xs text-emerald-600">Reviewed</span>}
                       <span className="text-xs text-slate-300">·</span>
                       <button className="text-xs font-semibold text-slate-500 hover:underline" onClick={() => reviewViolation(v, { dismissed: !v.dismissed })}>
                         {v.dismissed ? 'Restore' : 'Dismiss (false flag)'}
@@ -237,11 +237,11 @@ export default function IntegrityReport() {
         </Card>
 
         <Card
-          title="📸 Webcam snapshots"
+          title="Webcam snapshots"
           actions={
             <>
               {['all', 'interval', 'violation', 'flagged'].map((f) => (
-                <button key={f} className={`rounded px-2 py-0.5 text-xs font-semibold capitalize ${snapFilter === f ? 'bg-blue-100 text-blue-700' : 'text-slate-500'}`} onClick={() => setSnapFilter(f)}>
+                <button key={f} className={`rounded px-2 py-0.5 text-xs font-semibold capitalize ${snapFilter === f ? 'bg-indigo-100 text-indigo-700' : 'text-slate-500'}`} onClick={() => setSnapFilter(f)}>
                   {f}
                 </button>
               ))}
@@ -250,7 +250,7 @@ export default function IntegrityReport() {
           }
         >
           {shownSnaps.length === 0 ? (
-            <Empty icon="📷" title="No snapshots" />
+            <Empty icon="camera" title="No snapshots" />
           ) : (
             <div className="grid max-h-[480px] grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3">
               {shownSnaps.map((s) => (
@@ -264,7 +264,7 @@ export default function IntegrityReport() {
                   <div className="flex items-center justify-between px-2 py-1 text-xs">
                     <span className="font-mono text-slate-500">{formatTime(s.capturedAt)}</span>
                     <button className={`font-semibold ${s.flagged ? 'text-red-600' : 'text-slate-400 hover:text-red-600'}`} onClick={() => flagSnapshot(s)}>
-                      {s.flagged ? '⚑ Flagged' : '⚐ Flag'}
+                      {s.flagged ? 'Flagged' : 'Flag'}
                     </button>
                   </div>
                 </div>
@@ -276,7 +276,7 @@ export default function IntegrityReport() {
 
       <Card
         className="mt-6"
-        title="✍️ Answers & manual grading"
+        title="Answers & manual grading"
         actions={
           <>
             {pending > 0 && <Badge color="amber">{pending} pending</Badge>}
@@ -351,7 +351,7 @@ export default function IntegrityReport() {
 
       <div className="card mt-6 flex flex-wrap items-center justify-between gap-3 p-4">
         <span className="text-sm">
-          📊 <b>Objective score auto-graded: {attempt.objectiveScore}.</b>{' '}
+          <b>Objective score auto-graded: {attempt.objectiveScore}.</b>{' '}
           {exam.resultsPublished ? 'Results of this exam are published.' : 'Once all short answers are graded, publish to release results and feedback.'}
         </span>
         {!exam.resultsPublished && (

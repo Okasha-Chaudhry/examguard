@@ -38,7 +38,7 @@ export default function AllCourses() {
       <PageHeader title="All courses" subtitle="Every course in the system" />
       <Card bodyClass="p-0">
         {data.length === 0 ? (
-          <Empty icon="📚" title="No courses yet" text="Teachers create courses from their dashboard." />
+          <Empty icon="book" title="No courses yet" text="Teachers create courses from their dashboard." />
         ) : (
           <table className="w-full">
             <thead>

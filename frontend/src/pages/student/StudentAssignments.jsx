@@ -42,7 +42,7 @@ export default function StudentAssignments() {
       <PageHeader title="Assignments" subtitle="Submit your work before the due date. Marks appear after your teacher approves and publishes them." />
       {data.length === 0 ? (
         <Card>
-          <Empty icon="📄" title="No assignments yet" />
+          <Empty icon="file" title="No assignments yet" />
         </Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">

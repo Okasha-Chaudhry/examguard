@@ -3,7 +3,7 @@ import { ArcElement, BarElement, CategoryScale, Chart as ChartJS, Legend, Linear
 import { useState } from 'react';
 import { Bar, Doughnut } from 'react-chartjs-2';
 import { Link, useParams } from 'react-router-dom';
-import { Badge, Button, Card, Empty, ErrorBox, PageHeader, RiskBadge, Spinner, Stat, Tabs, useConfirm, useToast } from '../../components/ui';
+import { Badge, Button, Card, Empty, ErrorBox, PageHeader, RiskBadge, Spinner, Stat, Tabs, useConfirm, useToast, Icon } from '../../components/ui';
 import api, { download, errorMessage } from '../../lib/api';
 import { formatDate, percent, SUBMIT_REASONS } from '../../lib/format';
 import { useLoad } from '../../lib/useLoad';
@@ -86,10 +86,10 @@ export default function ExamResults() {
         actions={
           <>
             <Link to={`/teacher/exams/${examId}/monitor`}>
-              <Button variant="secondary">📡 Monitor</Button>
+              <Button variant="secondary"><Icon name="radio" className="h-4 w-4" /> Monitor</Button>
             </Link>
             <Button variant="secondary" onClick={excel}>
-              📊 Export Excel
+              <Icon name="sheet" className="h-4 w-4" /> Export Excel
             </Button>
             {exam.resultsPublished ? (
               <Button variant="warning" onClick={withdraw} loading={busy === 'withdraw'}>
@@ -109,11 +109,11 @@ export default function ExamResults() {
       </PageHeader>
 
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-5">
-        <Stat icon="👥" label="Attempts" value={stats.attempts} hint={`${stats.submitted} submitted`} />
-        <Stat icon="✍️" label="To grade" value={stats.pendingGrading} hint="short answers" color={stats.pendingGrading ? 'text-amber-600' : 'text-slate-900'} />
-        <Stat icon="📈" label="Average" value={`${stats.averagePercent}%`} />
-        <Stat icon="🏆" label="High / low" value={`${stats.highestPercent}/${stats.lowestPercent}`} hint="percent" />
-        <Stat icon="⚠️" label="High risk" value={stats.highRisk} color="text-red-600" />
+        <Stat icon="users" tone="sky" label="Attempts" value={stats.attempts} hint={`${stats.submitted} submitted`} />
+        <Stat icon="pen" tone="amber" label="To grade" value={stats.pendingGrading} hint="short answers" color={stats.pendingGrading ? 'text-amber-600' : 'text-slate-900'} />
+        <Stat icon="trend" tone="sky" label="Average" value={`${stats.averagePercent}%`} />
+        <Stat icon="trophy" tone="amber" label="High / low" value={`${stats.highestPercent}/${stats.lowestPercent}`} hint="percent" />
+        <Stat icon="alert" tone="red" label="High risk" value={stats.highRisk} color="text-red-600" />
       </div>
       {stats.pendingGrading > 0 && !exam.resultsPublished && (
         <div className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
@@ -134,7 +134,7 @@ export default function ExamResults() {
       {tab === 'attempts' && (
         <Card bodyClass="p-0">
           {attempts.length === 0 ? (
-            <Empty icon="📝" title="Nobody has started this exam yet" />
+            <Empty icon="exam" title="Nobody has started this exam yet" />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full">
@@ -267,7 +267,7 @@ export default function ExamResults() {
           {!plagiarism ? (
             <p className="text-sm text-slate-500">Compares every pair of short answers to the same question and shows the copied passage as evidence.</p>
           ) : plagiarism.questions.length === 0 ? (
-            <Empty icon="✅" title="No similar answers found" text={`${plagiarism.shortAnswerQuestions} short-answer question(s) checked at ${plagiarism.threshold}%.`} />
+            <Empty icon="checkCircle" title="No similar answers found" text={`${plagiarism.shortAnswerQuestions} short-answer question(s) checked at ${plagiarism.threshold}%.`} />
           ) : (
             <div className="space-y-6">
               <p className="text-sm text-slate-600">{plagiarism.studentsFlagged} student(s) flagged.</p>

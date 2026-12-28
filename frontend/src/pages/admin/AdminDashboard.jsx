@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Card, ErrorBox, PageHeader, Spinner, Stat } from '../../components/ui';
+import { Card, ErrorBox, PageHeader, Spinner, Stat, Icon } from '../../components/ui';
 import api from '../../lib/api';
 import { formatDate } from '../../lib/format';
 import { useLoad } from '../../lib/useLoad';
@@ -24,14 +24,14 @@ export default function AdminDashboard() {
     <div>
       <PageHeader title="Admin dashboard" subtitle="Departments, users, courses and system settings" />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-5">
-        <Stat icon="🧑‍🎓" label="Students" value={byRole('student')} />
-        <Stat icon="🧑‍🏫" label="Teachers" value={byRole('teacher')} />
-        <Stat icon="🏛️" label="Departments" value={data.departments.length} />
-        <Stat icon="📚" label="Courses" value={data.courses.length} />
-        <Stat icon="📝" label="Exams" value={data.exams.length} />
+        <Stat icon="cap" label="Students" value={byRole('student')} />
+        <Stat icon="presentation" tone="violet" label="Teachers" value={byRole('teacher')} />
+        <Stat icon="building" tone="violet" label="Departments" value={data.departments.length} />
+        <Stat icon="book" label="Courses" value={data.courses.length} />
+        <Stat icon="exam" tone="violet" label="Exams" value={data.exams.length} />
       </div>
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card title="Recent activity" className="lg:col-span-2" actions={<Link to="/admin/audit" className="text-sm font-semibold text-blue-600">All logs →</Link>} bodyClass="p-0">
+        <Card title="Recent activity" className="lg:col-span-2" actions={<Link to="/admin/audit" className="text-sm font-semibold text-indigo-600">All logs →</Link>} bodyClass="p-0">
           <ul className="divide-y divide-slate-100">
             {data.logs.slice(0, 10).map((l, i) => (
               <li key={i} className="flex justify-between gap-3 px-5 py-2.5 text-sm">
@@ -45,13 +45,17 @@ export default function AdminDashboard() {
         </Card>
         <Card title="Quick links" bodyClass="p-3">
           {[
-            ['/admin/users', '👥 Add a teacher or student'],
-            ['/admin/departments', '🏛️ Manage departments'],
-            ['/admin/policy', '🛡️ Violation weights & banned apps'],
-            ['/admin/exams', '📝 Review any exam'],
-          ].map(([to, label]) => (
-            <Link key={to} to={to} className="block rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-slate-50">
-              {label}
+            ['/admin/users', 'Add a teacher or student', 'users'],
+            ['/admin/departments', 'Manage departments', 'building'],
+            ['/admin/policy', 'Violation weights & banned apps', 'shield'],
+            ['/admin/exams', 'Review any exam', 'exam'],
+          ].map(([to, label, icon]) => (
+            <Link key={to} to={to} className="group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 group-hover:bg-indigo-50 group-hover:text-indigo-600">
+                <Icon name={icon} className="h-4 w-4" />
+              </span>
+              <span className="flex-1">{label}</span>
+              <Icon name="chevronRight" className="h-4 w-4 text-slate-300 group-hover:text-slate-500" />
             </Link>
           ))}
           <div className="mt-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">
