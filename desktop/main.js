@@ -10,8 +10,9 @@ const config = require('./config.json');
 const { version } = require('./package.json');
 
 // The website and server links are set in config.json
-const FRONTEND_URL = config.frontendUrl;
-const API_URL = config.apiUrl.replace(/\/$/, ''); // without a "/" at the end
+// (EXAMGUARD_FRONTEND_URL / EXAMGUARD_API_URL override them, e.g. to test against a local copy)
+const FRONTEND_URL = process.env.EXAMGUARD_FRONTEND_URL || config.frontendUrl;
+const API_URL = (process.env.EXAMGUARD_API_URL || config.apiUrl).replace(/\/$/, ''); // without a "/" at the end
 // Dev mode (npm run dev): normal window and DevTools, for building the frontend. Never use it in a real exam.
 const DEV_MODE = process.argv.includes('--dev');
 
