@@ -34,3 +34,13 @@ npx electron-builder --win portable
 - Ctrl+Alt+Del and Alt+Tab cannot be blocked by any normal app. The window comes back to the front, and leaving it is reported by the page as `window_blur`.
 - Programs run as administrator may not be closable. They are still reported.
 - A student who renames `ChatGPT.exe` can avoid the name check.
+
+## Windows installer
+
+```
+cd desktop
+npm install
+npm run dist
+```
+
+This builds `dist/ExamGuard-Secure-Setup-1.0.0.exe`, an installer with the ExamGuard shield logo (`build/icon.ico`). It lets the student choose the folder, and creates Desktop and Start Menu shortcuts plus an uninstaller. The installer is not code-signed, so Windows SmartScreen may show "Windows protected your PC": click **More info → Run anyway**.

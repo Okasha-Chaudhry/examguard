@@ -102,6 +102,9 @@ function createWindow() {
     height: 800,
     kiosk: !DEV_MODE, // full screen, no taskbar, no title bar
     autoHideMenuBar: true,
+    title: 'ExamGuard Secure',
+    icon: path.join(__dirname, 'build', 'icon.png'),
+    backgroundColor: '#0b1020',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
