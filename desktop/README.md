@@ -22,7 +22,7 @@ npm start          # real exam mode (kiosk)
 npm run dev        # normal window + DevTools, for building the frontend
 ```
 
-Set the website and server links in `config.json`. Press Alt+F4 to quit when no exam is running.
+Set the website and server links in `config.json` (the live site by default). To test against a local copy without editing it, set `EXAMGUARD_FRONTEND_URL` and `EXAMGUARD_API_URL`. Press Alt+F4 to quit when no exam is running.
 
 ## Build an .exe for students (optional)
 
