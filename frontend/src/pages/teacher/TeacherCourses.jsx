@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Badge, Button, Card, Empty, ErrorBox, Field, Modal, PageHeader, Spinner, useConfirm, useToast } from '../../components/ui';
+import { Badge, Button, Card, Empty, ErrorBox, Field, Modal, PageHeader, Spinner, useConfirm, useToast, Icon } from '../../components/ui';
 import api, { errorMessage } from '../../lib/api';
 import { useLoad } from '../../lib/useLoad';
 
@@ -72,7 +72,7 @@ export default function TeacherCourses() {
       />
       {visible.length === 0 ? (
         <Card>
-          <Empty icon="📚" title="No courses yet" text="Create your first course and give students its join code.">
+          <Empty icon="book" title="No courses yet" text="Create your first course and give students its join code.">
             <Button onClick={() => setForm({ ...EMPTY })}>Create a course</Button>
           </Empty>
         </Card>
@@ -84,7 +84,7 @@ export default function TeacherCourses() {
                 <Badge color="blue">{c.code}</Badge>
                 {c.archived && <Badge color="gray">Archived</Badge>}
               </div>
-              <Link to={`/teacher/courses/${c.id}`} className="mt-2 block text-lg font-semibold hover:text-blue-700">
+              <Link to={`/teacher/courses/${c.id}`} className="mt-2 block text-lg font-semibold hover:text-indigo-700">
                 {c.title}
               </Link>
               <div className="text-sm text-slate-500">{c.semester || 'No semester set'}</div>
@@ -105,8 +105,8 @@ export default function TeacherCourses() {
                 </Button>
               </div>
               <div className="mt-3 flex gap-4 text-sm text-slate-600">
-                <span>👥 {c.studentCount} students</span>
-                <span>📝 {c.examCount} exams</span>
+                <span className="inline-flex items-center gap-1.5"><Icon name="users" className="h-3.5 w-3.5" />{c.studentCount} students</span>
+                <span className="inline-flex items-center gap-1.5"><Icon name="exam" className="h-3.5 w-3.5" />{c.examCount} exams</span>
               </div>
               <div className="mt-4 flex flex-wrap gap-2">
                 <Link to={`/teacher/courses/${c.id}`}>

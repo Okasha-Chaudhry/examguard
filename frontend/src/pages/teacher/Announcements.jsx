@@ -74,7 +74,7 @@ export function AnnouncementsPanel({ courseId }) {
             <ErrorBox message={error} onRetry={reload} />
           </div>
         ) : data.length === 0 ? (
-          <Empty icon="📣" title="No announcements yet" />
+          <Empty icon="megaphone" title="No announcements yet" />
         ) : (
           <ul className="divide-y divide-slate-100">
             {data.map((a) => (
@@ -127,7 +127,7 @@ export default function Announcements() {
   return (
     <div>
       <PageHeader title="Announcements" subtitle="News for the students of a course" actions={<CourseSelect courses={courses} value={courseId} onChange={setCourseId} />} />
-      {courses.length === 0 ? <Card><Empty icon="📚" title="Create a course first" /></Card> : <AnnouncementsPanel courseId={courseId} />}
+      {courses.length === 0 ? <Card><Empty icon="book" title="Create a course first" /></Card> : <AnnouncementsPanel courseId={courseId} />}
     </div>
   );
 }

@@ -63,7 +63,7 @@ export default function Register() {
       </form>
       <p className="mt-6 text-center text-xs text-slate-500">
         Already have an account?{' '}
-        <Link to="/login" className="font-semibold text-blue-600">
+        <Link to="/login" className="font-semibold text-indigo-600">
           Sign in
         </Link>
       </p>

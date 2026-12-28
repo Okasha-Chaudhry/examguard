@@ -1,7 +1,7 @@
 // Lab attendance for one exam: only students marked present can start when "attendance required" is on
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Badge, Button, Card, Empty, ErrorBox, PageHeader, Spinner, Toggle, useToast } from '../../components/ui';
+import { Badge, Button, Card, Empty, ErrorBox, PageHeader, Spinner, Toggle, useToast, Icon } from '../../components/ui';
 import api, { errorMessage } from '../../lib/api';
 import { formatTime } from '../../lib/format';
 import { useLoad } from '../../lib/useLoad';
@@ -52,7 +52,7 @@ export default function Attendance() {
         subtitle={`${presentCount} of ${data.students.length} students present`}
         actions={
           <Link to={`/teacher/exams/${examId}/monitor`}>
-            <Button variant="secondary">📡 Live monitor</Button>
+            <Button variant="secondary"><Icon name="radio" className="h-4 w-4" /> Live monitor</Button>
           </Link>
         }
       />
@@ -79,7 +79,7 @@ export default function Attendance() {
         }
       >
         {data.students.length === 0 ? (
-          <Empty icon="👥" title="No students in this course" />
+          <Empty icon="users" title="No students in this course" />
         ) : (
           <table className="w-full">
             <thead>

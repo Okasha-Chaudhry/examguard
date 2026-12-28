@@ -1,6 +1,6 @@
 // Assignments with AI grading (Claude): the AI suggests a score and reason, the teacher approves
 import { useState } from 'react';
-import { Badge, Button, Card, Empty, ErrorBox, Field, Modal, PageHeader, Spinner, useConfirm, useToast } from '../../components/ui';
+import { Badge, Button, Card, Empty, ErrorBox, Field, Modal, PageHeader, Spinner, useConfirm, useToast, Icon } from '../../components/ui';
 import api, { errorMessage } from '../../lib/api';
 import { formatDate, toLocalInput } from '../../lib/format';
 import { useLoad } from '../../lib/useLoad';
@@ -75,7 +75,7 @@ export default function TeacherAssignments() {
         <ErrorBox message={list.error} onRetry={list.reload} />
       ) : list.data.length === 0 ? (
         <Card>
-          <Empty icon="📄" title="No assignments in this course" />
+          <Empty icon="file" title="No assignments in this course" />
         </Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
@@ -227,7 +227,7 @@ function Submissions({ assignment, onBack, onChanged }) {
         </button>
         <div className="flex gap-2">
           <Button variant="secondary" onClick={checkPlagiarism} loading={busy === 'plag'}>
-            🔍 Plagiarism check
+            <Icon name="search" className="h-4 w-4" /> Plagiarism check
           </Button>
           {!assignment.resultsPublished && (
             <Button onClick={publishResults} loading={busy === 'publish'}>
@@ -261,7 +261,7 @@ function Submissions({ assignment, onBack, onChanged }) {
         <ErrorBox message={subs.error} />
       ) : subs.data.length === 0 ? (
         <Card>
-          <Empty icon="📭" title="No submissions yet" />
+          <Empty icon="inbox" title="No submissions yet" />
         </Card>
       ) : (
         <div className="space-y-4">
@@ -282,7 +282,7 @@ function Submissions({ assignment, onBack, onChanged }) {
                 <div className="mt-3 max-h-48 overflow-y-auto whitespace-pre-line rounded-lg bg-slate-50 p-3 text-sm">{s.text}</div>
                 <div className="mt-3 rounded-lg border border-violet-200 bg-violet-50/60 p-3 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold text-violet-800">🤖 AI suggestion {s.aiScore !== null && s.aiScore !== undefined ? `: ${s.aiScore} / ${assignment.maxMarks}` : ''}</span>
+                    <span className="font-semibold text-violet-800"><Icon name="sparkles" className="mr-1 inline h-4 w-4" />AI suggestion {s.aiScore !== null && s.aiScore !== undefined ? `: ${s.aiScore} / ${assignment.maxMarks}` : ''}</span>
                     {s.status !== 'approved' && (
                       <Button size="sm" variant="secondary" onClick={() => aiGrade(s)} loading={busy === `ai-${s.id}`}>
                         {s.aiScore == null ? 'Run AI grading' : 'Run again'}

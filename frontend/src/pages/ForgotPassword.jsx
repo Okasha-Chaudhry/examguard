@@ -1,7 +1,7 @@
 // Forgot password: ask for a reset link by email
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button } from '../components/ui';
+import { Button, Icon } from '../components/ui';
 import api, { errorMessage } from '../lib/api';
 import { AuthShell } from './Login';
 
@@ -32,7 +32,7 @@ export default function ForgotPassword() {
 
       {result ? (
         <div className="mt-6 space-y-3">
-          <div className="rounded-lg bg-green-50 px-3 py-3 text-sm text-green-800">✉️ {result.message} The link expires in 30 minutes.</div>
+          <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm text-emerald-800"><Icon name="mail" className="mt-0.5 h-4 w-4" /><span>{result.message} The link expires in 30 minutes.</span></div>
           {!result.emailEnabled && (
             <div className="rounded-lg bg-amber-50 px-3 py-3 text-sm text-amber-800">
               Email is not set up on this server yet, so no email can be sent. Ask your admin to reset your password from the Users page.
@@ -53,7 +53,7 @@ export default function ForgotPassword() {
       )}
 
       <p className="mt-6 text-center text-sm">
-        <Link to="/login" className="font-semibold text-blue-600">
+        <Link to="/login" className="font-semibold text-indigo-600">
           ← Back to sign in
         </Link>
       </p>

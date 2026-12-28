@@ -1,6 +1,6 @@
 // Question banks and questions (MCQ, true/false, short answer) with topic, difficulty and marks
 import { useEffect, useMemo, useState } from 'react';
-import { Badge, Button, Card, Empty, ErrorBox, Field, Modal, PageHeader, Spinner, useConfirm, useToast } from '../../components/ui';
+import { Badge, Button, Card, Empty, ErrorBox, Field, Modal, PageHeader, Spinner, useConfirm, useToast, Icon } from '../../components/ui';
 import api, { errorMessage } from '../../lib/api';
 import { useLoad } from '../../lib/useLoad';
 import { CourseSelect, useCourseChoice } from './shared';
@@ -125,7 +125,7 @@ export default function QuestionBanks() {
 
       {courses.length === 0 ? (
         <Card>
-          <Empty icon="📚" title="Create a course first" />
+          <Empty icon="book" title="Create a course first" />
         </Card>
       ) : (
         <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
@@ -139,9 +139,9 @@ export default function QuestionBanks() {
                 <button
                   key={b.id}
                   onClick={() => setBankId(b.id)}
-                  className={`block w-full rounded-lg px-3 py-2 text-left text-sm font-medium ${b.id === bankId ? 'bg-blue-50 text-blue-700' : 'hover:bg-slate-50'}`}
+                  className={`block w-full rounded-lg px-3 py-2 text-left text-sm font-medium ${b.id === bankId ? 'bg-indigo-50 text-indigo-700' : 'hover:bg-slate-50'}`}
                 >
-                  🗂️ {b.name}
+                  <Icon name="folder" className="h-4 w-4 opacity-70" /> {b.name}
                 </button>
               ))
             )}
@@ -150,7 +150,7 @@ export default function QuestionBanks() {
           <div>
             {!bank ? (
               <Card>
-                <Empty icon="🗂️" title="Create a question bank" text="For example: Mid-term pool, Quiz 1 pool.">
+                <Empty icon="folder" title="Create a question bank" text="For example: Mid-term pool, Quiz 1 pool.">
                   <Button onClick={() => setBankForm({ name: '' })}>+ New bank</Button>
                 </Empty>
               </Card>
@@ -202,7 +202,7 @@ export default function QuestionBanks() {
                     <ErrorBox message={questions.error} />
                   </div>
                 ) : shown.length === 0 ? (
-                  <Empty icon="❓" title="No questions" text="Add MCQ, true/false and short-answer questions." />
+                  <Empty icon="help" title="No questions" text="Add MCQ, true/false and short-answer questions." />
                 ) : (
                   <ul className="divide-y divide-slate-100">
                     {shown.map((q) => (
@@ -343,7 +343,7 @@ export default function QuestionBanks() {
                 <span className="label">Correct answer</span>
                 <div className="flex gap-3">
                   {['True', 'False'].map((v) => (
-                    <label key={v} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-2 ${qForm.correctAnswer === v ? 'border-blue-500 bg-blue-50' : 'border-slate-200'}`}>
+                    <label key={v} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-2 ${qForm.correctAnswer === v ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200'}`}>
                       <input type="radio" checked={qForm.correctAnswer === v} onChange={() => setQForm({ ...qForm, correctAnswer: v })} />
                       {v}
                     </label>

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Badge, Button, Card, Empty, ErrorBox, PageHeader, Spinner, Stat } from '../../components/ui';
+import { Badge, Button, Card, Empty, ErrorBox, PageHeader, Spinner, Stat, Icon } from '../../components/ui';
 import api from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { formatDate } from '../../lib/format';
@@ -32,17 +32,17 @@ export default function TeacherDashboard() {
         }
       />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat icon="📚" label="Courses" value={data.courses.filter((c) => !c.archived).length} />
-        <Stat icon="👥" label="Students" value={students} />
-        <Stat icon="📝" label="Exams" value={data.exams.length} />
-        <Stat icon="🔴" label="Live now" value={live.length} color={live.length ? 'text-red-600' : 'text-slate-900'} />
+        <Stat icon="book" label="Courses" value={data.courses.filter((c) => !c.archived).length} />
+        <Stat icon="users" tone="sky" label="Students" value={students} />
+        <Stat icon="exam" tone="violet" label="Exams" value={data.exams.length} />
+        <Stat icon="radio" tone="red" label="Live now" value={live.length} color={live.length ? 'text-red-600' : 'text-slate-900'} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
-          <Card title="🔴 Live exams" bodyClass="p-0">
+          <Card title="Live exams" bodyClass="p-0">
             {live.length === 0 ? (
-              <Empty icon="😴" title="No exam is running right now" />
+              <Empty icon="clock" title="No exam is running right now" />
             ) : (
               <ul className="divide-y divide-slate-100">
                 {live.map((e) => (
@@ -55,7 +55,7 @@ export default function TeacherDashboard() {
                     </div>
                     <Link to={`/teacher/exams/${e.id}/monitor`}>
                       <Button size="sm" variant="danger">
-                        📡 Live monitor
+                        <Icon name="radio" className="h-4 w-4" /> Live monitor
                       </Button>
                     </Link>
                   </li>
@@ -64,9 +64,9 @@ export default function TeacherDashboard() {
             )}
           </Card>
 
-          <Card title="✍️ Needs review (closed, results not published)" bodyClass="p-0">
+          <Card title="Needs review (closed, results not published)" bodyClass="p-0">
             {toReview.length === 0 ? (
-              <Empty icon="✅" title="Nothing waiting" />
+              <Empty icon="checkCircle" title="Nothing waiting" />
             ) : (
               <ul className="divide-y divide-slate-100">
                 {toReview.map((e) => (
@@ -106,7 +106,7 @@ export default function TeacherDashboard() {
               </ul>
             )}
           </Card>
-          <Card title="📣 Recent announcements" actions={<Link to="/teacher/announcements" className="text-sm font-semibold text-blue-600">Manage</Link>} bodyClass="p-0">
+          <Card title="Recent announcements" actions={<Link to="/teacher/announcements" className="text-sm font-semibold text-indigo-600">Manage</Link>} bodyClass="p-0">
             {data.announcements.length === 0 ? (
               <p className="px-5 py-4 text-sm text-slate-500">No announcements yet.</p>
             ) : (

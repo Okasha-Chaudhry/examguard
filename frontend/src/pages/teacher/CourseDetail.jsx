@@ -79,7 +79,7 @@ export default function CourseDetail() {
               <ErrorBox message={roster.error} />
             </div>
           ) : roster.data.length === 0 ? (
-            <Empty icon="👥" title="No students yet" text={`Give students the join code ${c.joinCode}.`} />
+            <Empty icon="users" title="No students yet" text={`Give students the join code ${c.joinCode}.`} />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full">
@@ -136,7 +136,7 @@ export default function CourseDetail() {
           {exams.loading ? (
             <Spinner />
           ) : exams.data.length === 0 ? (
-            <Empty icon="📝" title="No exams in this course" />
+            <Empty icon="exam" title="No exams in this course" />
           ) : (
             <ul className="divide-y divide-slate-100">
               {exams.data.map((e) => {

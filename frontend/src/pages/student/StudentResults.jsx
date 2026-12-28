@@ -22,7 +22,7 @@ export default function StudentResults() {
       <div>
         <PageHeader title="My results" />
         <Card>
-          <Empty icon="📊" title="No published results yet" text="Your teacher publishes results after grading the short answers." />
+          <Empty icon="chart" title="No published results yet" text="Your teacher publishes results after grading the short answers." />
         </Card>
       </div>
     );
@@ -44,7 +44,7 @@ export default function StudentResults() {
             key={r.attemptId}
             onClick={() => setSelected(i)}
             className={`rounded-lg border px-3 py-2 text-left text-sm transition ${
-              i === selected ? 'border-blue-500 bg-blue-50 text-blue-800' : 'border-slate-200 bg-white hover:bg-slate-50'
+              i === selected ? 'border-indigo-500 bg-indigo-50 text-indigo-800' : 'border-slate-200 bg-white hover:bg-slate-50'
             }`}
           >
             <div className="font-semibold">{r.exam}</div>
@@ -89,7 +89,7 @@ export default function StudentResults() {
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Card title="📊 Performance by topic">
+        <Card title="Performance by topic">
           <div className="space-y-3">
             {result.topics.map((t) => {
               const p = percent(t.scored, t.max);
@@ -112,14 +112,14 @@ export default function StudentResults() {
             <Bar
               data={{
                 labels: result.topics.map((t) => t.topic),
-                datasets: [{ label: 'Score %', data: result.topics.map((t) => percent(t.scored, t.max)), backgroundColor: '#3b82f6', borderRadius: 6 }],
+                datasets: [{ label: 'Score %', data: result.topics.map((t) => percent(t.scored, t.max)), backgroundColor: '#6366f1', borderRadius: 6 }],
               }}
               options={{ maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { min: 0, max: 100 } } }}
             />
           </div>
         </Card>
 
-        <Card title="🔍 Answer review" bodyClass="p-0">
+        <Card title="Answer review" bodyClass="p-0">
           <ul className="max-h-[560px] divide-y divide-slate-100 overflow-y-auto">
             {result.answers.map((a) => {
               const correct = a.type === 'short_answer' ? a.marks >= a.maxMarks : a.response === a.correctAnswer;
@@ -186,7 +186,7 @@ export default function StudentResults() {
 function ScoreBox({ value, max, label }) {
   return (
     <div>
-      <div className="text-2xl font-bold text-blue-700">
+      <div className="text-2xl font-bold text-indigo-700">
         {value}
         {max !== undefined && <span className="text-sm text-slate-400">/{max}</span>}
       </div>

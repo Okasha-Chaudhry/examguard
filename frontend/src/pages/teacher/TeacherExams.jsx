@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Badge, Button, Card, Empty, ErrorBox, PageHeader, Spinner, useConfirm, useToast } from '../../components/ui';
+import { Badge, Button, Card, Empty, ErrorBox, PageHeader, Spinner, useConfirm, useToast, Icon } from '../../components/ui';
 import api, { errorMessage } from '../../lib/api';
 import { CLIENT_LABELS, formatDate } from '../../lib/format';
 import { useLoad } from '../../lib/useLoad';
@@ -87,7 +87,7 @@ export function ExamTable({ exams, reload, showCourse = true }) {
                     {phase.key === 'live' && (
                       <Link to={`/teacher/exams/${e.id}/monitor`}>
                         <Button size="sm" variant="danger">
-                          📡 Monitor
+                          <Icon name="radio" className="h-4 w-4" /> Monitor
                         </Button>
                       </Link>
                     )}
@@ -161,7 +161,7 @@ export default function TeacherExams() {
       </div>
       <Card bodyClass="p-0">
         {shown.length === 0 ? (
-          <Empty icon="📝" title="No exams here">
+          <Empty icon="exam" title="No exams here">
             <Link to="/teacher/exams/new">
               <Button>Build an exam</Button>
             </Link>

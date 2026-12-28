@@ -55,7 +55,7 @@ export default function StudentCourses() {
         <ErrorBox message={error} onRetry={reload} />
       ) : courses.length === 0 ? (
         <Card>
-          <Empty icon="📚" title="No courses yet" text="Enter a join code above to join your first course." />
+          <Empty icon="book" title="No courses yet" text="Enter a join code above to join your first course." />
         </Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
@@ -73,7 +73,7 @@ export default function StudentCourses() {
                   <p className="mt-1 text-xs text-slate-400">Joined {formatDate(c.joinedAt)}</p>
                 </div>
                 <Button size="sm" variant="secondary" onClick={() => setOpenCourse(openCourse === c.id ? null : c.id)}>
-                  {openCourse === c.id ? 'Hide feed' : '📣 Course feed'}
+                  {openCourse === c.id ? 'Hide feed' : 'Course feed'}
                 </Button>
               </div>
               {openCourse === c.id && (

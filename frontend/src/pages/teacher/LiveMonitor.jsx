@@ -7,7 +7,7 @@ import { CLIENT_LABELS, formatDuration, formatTime, VIOLATION_LABELS } from '../
 import { connectSocket } from '../../lib/socket';
 import { questionCount } from './shared';
 
-const AVATAR_COLORS = ['bg-blue-600', 'bg-red-600', 'bg-violet-600', 'bg-emerald-600', 'bg-cyan-600', 'bg-amber-600', 'bg-pink-600'];
+const AVATAR_COLORS = ['bg-indigo-600', 'bg-red-600', 'bg-violet-600', 'bg-emerald-600', 'bg-cyan-600', 'bg-amber-600', 'bg-pink-600'];
 
 function statusOf(s) {
   if (s.status === 'submitted') return { label: 'Submitted', color: 'blue' };
@@ -214,10 +214,10 @@ export default function LiveMonitor() {
       )}
 
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat icon="🟢" label="Active now" value={counts.active} hint="taking the exam" />
-        <Stat icon="✅" label="Submitted" value={counts.submitted} hint="auto-graded" />
-        <Stat icon="🔌" label="Disconnected" value={counts.disconnected} hint="resume window open" color="text-amber-600" />
-        <Stat icon="⚠️" label="High-risk flags" value={counts.flagged} hint="need review" color="text-red-600" />
+        <Stat icon="activity" tone="green" label="Active now" value={counts.active} hint="taking the exam" />
+        <Stat icon="checkCircle" tone="green" label="Submitted" value={counts.submitted} hint="auto-graded" />
+        <Stat icon="plug" tone="amber" label="Disconnected" value={counts.disconnected} hint="resume window open" color="text-amber-600" />
+        <Stat icon="alert" tone="red" label="High-risk flags" value={counts.flagged} hint="need review" color="text-red-600" />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_300px]">
@@ -231,7 +231,7 @@ export default function LiveMonitor() {
           bodyClass="p-0"
         >
           {shown.length === 0 ? (
-            <Empty icon="👀" title="No students here yet" text="Rows appear as soon as a student starts the exam." />
+            <Empty icon="eye" title="No students here yet" text="Rows appear as soon as a student starts the exam." />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full">
@@ -319,14 +319,14 @@ export default function LiveMonitor() {
           )}
         </Card>
 
-        <Card title="⚡ Live events" bodyClass="p-0">
+        <Card title="Live events" bodyClass="p-0">
           {feed.length === 0 ? (
             <p className="px-5 py-6 text-center text-sm text-slate-500">Violations and submissions appear here the moment they happen.</p>
           ) : (
             <ul className="max-h-[600px] divide-y divide-slate-100 overflow-y-auto">
               {feed.map((f) => (
                 <li key={f.key} className="px-4 py-2.5 text-sm">
-                  <div className={`font-medium ${f.color === 'red' ? 'text-red-700' : f.color === 'amber' ? 'text-amber-700' : 'text-blue-700'}`}>{f.text}</div>
+                  <div className={`font-medium ${f.color === 'red' ? 'text-red-700' : f.color === 'amber' ? 'text-amber-700' : 'text-indigo-700'}`}>{f.text}</div>
                   <div className="text-xs text-slate-400">{formatTime(f.at)}</div>
                 </li>
               ))}

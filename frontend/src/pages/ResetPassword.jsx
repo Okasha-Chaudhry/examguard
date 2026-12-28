@@ -1,7 +1,7 @@
 // Reset password: opened from the link in the email (?token=...)
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Button } from '../components/ui';
+import { Button, Icon } from '../components/ui';
 import api, { errorMessage } from '../lib/api';
 import { AuthShell } from './Login';
 
@@ -39,7 +39,7 @@ export default function ResetPassword() {
         <div className="mt-6 rounded-lg bg-red-50 px-3 py-3 text-sm text-red-700">This link is missing its token. Ask for a new reset link.</div>
       ) : done ? (
         <div className="mt-6 space-y-4">
-          <div className="rounded-lg bg-green-50 px-3 py-3 text-sm text-green-800">✅ {done}</div>
+          <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm text-emerald-800"><Icon name="checkCircle" className="mt-0.5 h-4 w-4" /><span>{done}</span></div>
           <Link to="/login">
             <Button className="w-full" size="lg">
               Sign in →
@@ -64,11 +64,11 @@ export default function ResetPassword() {
       )}
 
       <p className="mt-6 text-center text-sm">
-        <Link to="/forgot-password" className="font-semibold text-blue-600">
+        <Link to="/forgot-password" className="font-semibold text-indigo-600">
           Ask for a new link
         </Link>
         <span className="text-slate-300"> · </span>
-        <Link to="/login" className="font-semibold text-blue-600">
+        <Link to="/login" className="font-semibold text-indigo-600">
           Sign in
         </Link>
       </p>
