@@ -74,7 +74,7 @@ const ExamGuardClient = {
 
   startExam({ attemptId, apiUrl, token }) {
     exam = { attemptId, apiUrl: apiUrl.replace(/\/$/, ''), token };
-    toClient({ type: 'exam-start', attemptId });
+    toClient({ type: 'exam-start', attemptId, apiUrl: exam.apiUrl });
   },
 
   endExam() {

@@ -10,7 +10,7 @@ Everything is undone when the exam ends, when the exam tab is closed, or when th
 ## Install (for testing)
 1. Open `chrome://extensions` and turn on **Developer mode**
 2. Click **Load unpacked** and pick this `extension` folder
-3. Click the ExamGuard icon and set the website and server links (defaults: `http://localhost:5173` and `http://localhost:5000`)
+3. Click the ExamGuard icon and set the website and server links (optional: the live site `https://examguard-web-qbn4.onrender.com` and a local copy on `localhost:5173` already work without any setting)
 
 ## Limits
 - Chrome's own built-in AI (Gemini in Chrome) is part of the browser and cannot be switched off by an extension. Use the desktop app for strict exams.
