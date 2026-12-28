@@ -1,4 +1,4 @@
 {
-  "frontendUrl": "http://localhost:5173",
-  "apiUrl": "http://localhost:5000"
+  "frontendUrl": "https://examguard-web-qbn4.onrender.com",
+  "apiUrl": "https://examguard-server-ir7x.onrender.com"
 }
