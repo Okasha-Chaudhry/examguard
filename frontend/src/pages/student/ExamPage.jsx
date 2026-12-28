@@ -487,6 +487,8 @@ export default function ExamPage() {
                   <li className="flex items-center gap-2"><Icon name="pointer" className="h-4 w-4 text-slate-400" />Right-click and DevTools shortcuts ({exam.logOnly ? 'logged' : 'blocked'})</li>
                   {exam.webcamRequired && <li className="flex items-center gap-2"><Icon name="video" className="h-4 w-4 text-slate-400" />A webcam photo every 30-60 seconds and on each violation</li>}
                   <li className="flex items-center gap-2"><Icon name="signal" className="h-4 w-4 text-slate-400" />Long disconnects (more than 60 seconds)</li>
+                  {exam.requiredClient !== 'browser' && <li className="flex items-center gap-2"><Icon name="globe" className="h-4 w-4 text-slate-400" />AI websites blocked and AI browser extensions turned off</li>}
+                  {exam.requiredClient === 'desktop' && <li className="flex items-center gap-2"><Icon name="ban" className="h-4 w-4 text-slate-400" />Banned apps closed (AI apps, chat, remote desktop, screen recorders)</li>}
                 </ul>
                 <p className="mt-4 rounded-lg bg-indigo-50 p-3 text-xs text-indigo-800">
                   Violations do not stop your exam: they are logged for your teacher to review. Only reaching the limit of {exam.maxViolations}{' '}

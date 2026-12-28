@@ -5,17 +5,22 @@
 //   After the exam (or when the exam tab is closed) everything is put back.
 
 const VERSION = chrome.runtime.getManifest().version;
-const DEFAULTS = { apiUrl: 'http://localhost:5000', frontendUrl: 'http://localhost:5173' };
+// Works with the live ExamGuard site out of the box (Render + Vercel) and with a local copy.
+// A link saved in the options page is used as well.
+const DEFAULTS = { apiUrl: 'https://examguard-server-ir7x.onrender.com', frontendUrl: 'https://examguard-web-qbn4.onrender.com' };
+const KNOWN_APIS = ['https://examguard-server-ir7x.onrender.com', 'http://localhost:5000'];
+const KNOWN_FRONTENDS = ['https://examguard-web-qbn4.onrender.com', 'https://examguard-lime.vercel.app', 'http://localhost:5173'];
 const HEADER_RULE_ID = 1;
+const HEADER_RULE_MAX = 9; // header rules use ids 1, 3..9 (2 is the embedded-site block rule)
 const BLOCK_EMBEDDED_RULE_ID = 2;
 const SITE_RULE_START = 100; // one redirect rule per banned website: 100, 101, ...
 
 async function getSettings() {
   const saved = await chrome.storage.local.get(['apiUrl', 'frontendUrl']);
-  return {
-    apiUrl: (saved.apiUrl || DEFAULTS.apiUrl).replace(/\/$/, ''),
-    frontendOrigin: new URL(saved.frontendUrl || DEFAULTS.frontendUrl).origin,
-  };
+  const apiUrl = (saved.apiUrl || DEFAULTS.apiUrl).replace(/\/$/, '');
+  const apiUrls = [...new Set([apiUrl, ...KNOWN_APIS])];
+  const frontendOrigins = [...new Set([...(saved.frontendUrl ? [new URL(saved.frontendUrl).origin] : []), ...KNOWN_FRONTENDS])];
+  return { apiUrl, apiUrls, frontendOrigins };
 }
 
 // The running exam is kept in storage, so it survives a restart of the browser:
@@ -31,20 +36,43 @@ async function setExam(exam) {
 
 // ---------- Header for the API ----------
 
+function headerRuleIds() {
+  const ids = [HEADER_RULE_ID];
+  for (let id = 3; id <= HEADER_RULE_MAX; id++) ids.push(id);
+  return ids;
+}
+
+// One header rule per ExamGuard server, so exams that require the extension can be started
 async function setHeaderRule() {
-  const { apiUrl } = await getSettings();
+  const { apiUrls } = await getSettings();
+  const ids = headerRuleIds();
   await chrome.declarativeNetRequest.updateDynamicRules({
-    removeRuleIds: [HEADER_RULE_ID],
-    addRules: [{
-      id: HEADER_RULE_ID,
+    removeRuleIds: ids,
+    addRules: apiUrls.slice(0, ids.length).map((url, i) => ({
+      id: ids[i],
       priority: 1,
       action: {
         type: 'modifyHeaders',
         requestHeaders: [{ header: 'X-ExamGuard-Client', operation: 'set', value: `extension/${VERSION}` }],
       },
-      condition: { urlFilter: `|${apiUrl}/`, resourceTypes: ['xmlhttprequest', 'main_frame', 'sub_frame', 'websocket', 'other'] },
-    }],
+      condition: { urlFilter: `|${url}/`, resourceTypes: ['xmlhttprequest', 'main_frame', 'sub_frame', 'websocket', 'other'] },
+    })),
   });
+}
+
+// The banned lists come from the first ExamGuard server that answers
+async function loadPolicy(preferredApi) {
+  const { apiUrls } = await getSettings();
+  const urls = preferredApi ? [preferredApi, ...apiUrls.filter((u) => u !== preferredApi)] : apiUrls;
+  for (const url of urls) {
+    try {
+      const res = await fetch(`${url}/api/client/policy`);
+      if (res.ok) return await res.json();
+    } catch (err) {
+      console.log('ExamGuard: could not load the policy from', url, err);
+    }
+  }
+  return { bannedSites: [], aiBrowserExtensionWords: [] };
 }
 
 // ---------- Reporting to the exam page ----------
@@ -64,7 +92,8 @@ async function report(type, detail) {
 
 async function removeSiteRules() {
   const rules = await chrome.declarativeNetRequest.getDynamicRules();
-  const ids = rules.map((r) => r.id).filter((id) => id !== HEADER_RULE_ID);
+  const keep = headerRuleIds();
+  const ids = rules.map((r) => r.id).filter((id) => !keep.includes(id));
   if (ids.length) await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: ids });
 }
 
@@ -80,14 +109,13 @@ function isBannedSite(host, bannedSites) {
   return bannedSites.some((site) => host === site || host.endsWith(`.${site}`));
 }
 
-async function startExam(tabId) {
-  const { apiUrl } = await getSettings();
-  let policy = { bannedSites: [], aiBrowserExtensionWords: [] };
-  try {
-    policy = await (await fetch(`${apiUrl}/api/client/policy`)).json();
-  } catch (err) {
-    console.log('ExamGuard: could not load the policy', err);
-  }
+async function startExam(tabId, apiUrl) {
+  const { apiUrls } = await getSettings();
+  // The exam page says which server it uses; only known ExamGuard servers are trusted
+  const preferred = apiUrl && apiUrls.includes(apiUrl) ? apiUrl : null;
+  const policy = await loadPolicy(preferred);
+  policy.bannedSites = policy.bannedSites || [];
+  policy.aiBrowserExtensionWords = policy.aiBrowserExtensionWords || [];
 
   await endExam(); // clean up anything left from an earlier exam
   await setExam({ tabId, disabledExtensions: [], reported: [] });
@@ -163,9 +191,9 @@ chrome.runtime.onMessage.addListener((message, sender) => {
   (async () => {
     if (message.type === 'exam-start' || message.type === 'exam-end') {
       // Only the ExamGuard website may start or end exam mode
-      const { frontendOrigin } = await getSettings();
-      if (!sender.tab || sender.origin !== frontendOrigin) return;
-      if (message.type === 'exam-start') await startExam(sender.tab.id);
+      const { frontendOrigins } = await getSettings();
+      if (!sender.tab || !frontendOrigins.includes(sender.origin)) return;
+      if (message.type === 'exam-start') await startExam(sender.tab.id, message.apiUrl);
       else await endExam();
     }
 

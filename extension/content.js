@@ -14,9 +14,9 @@ function sayHello() {
 
 window.addEventListener('message', (event) => {
   if (event.source !== window || !event.data || event.data.examguard !== 'page') return;
-  const { type, attemptId } = event.data;
+  const { type, attemptId, apiUrl } = event.data;
   if (type === 'ping') sayHello();
-  if (type === 'exam-start' || type === 'exam-end') chrome.runtime.sendMessage({ type, attemptId });
+  if (type === 'exam-start' || type === 'exam-end') chrome.runtime.sendMessage({ type, attemptId, apiUrl });
 });
 
 // Findings from the background go to the page
